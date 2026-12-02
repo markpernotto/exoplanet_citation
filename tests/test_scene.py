@@ -115,6 +115,19 @@ def test_body_type_uncertain():
     assert body_type_from_density(None, None) == "uncertain"
 
 
+def test_body_type_dense_massive_giant_is_not_rocky():
+    # mu2 Sco b: ~14 M_Jup, 12.3 R_Earth, 13.5 g/cm³ (Squicciarini et al. 2022).
+    assert body_type_from_density(13.5, 12.3) == "gas_giant"
+    # Just under the gate, density still decides.
+    assert body_type_from_density(2.0, 5.9) == "icy"
+
+
+def test_body_type_mass_only_giant():
+    # 51 Eri b: no radius or density, ~11 M_Jup.
+    assert body_type_from_density(None, None, 3464.0) == "gas_giant"
+    assert body_type_from_density(None, None, 5.0) == "uncertain"
+
+
 # ---------- death seconds --------------------------------------------------
 
 def test_gas_giant_kills_immediately():

@@ -77,12 +77,34 @@ def day_length_hours(pl_orbper_days: float | None) -> float | None:
     return pl_orbper_days * 24.0
 
 
-def body_type_from_density(pl_dens_gcc: float | None, pl_rade_earth: float | None) -> str:
+# Neptune is 3.9 Earth radii, Saturn 9.4; no rocky or icy body is this large.
+GIANT_MIN_RADIUS_EARTH = 6.0
+
+
+# With no radius or density, a mass above Saturn's (95 Earth masses) can only
+# be a giant (directly imaged planets often have only a mass, e.g. 51 Eri b).
+GIANT_MIN_MASS_EARTH = 95.0
+
+
+def body_type_from_density(
+    pl_dens_gcc: float | None,
+    pl_rade_earth: float | None,
+    pl_bmasse: float | None = None,
+) -> str:
     """Gross body classification: 'rocky' | 'icy' | 'gas_giant' | 'uncertain'.
 
     Mirrors the 2D taxonomy in docs/PROCEDURAL_RENDERING.md.
     Density (when present) is the dominant signal; radius is a fallback.
+    Exception: anything at least GIANT_MIN_RADIUS_EARTH across is a giant
+    whatever its density. Very massive giants (10+ Jupiter masses) are
+    compressed to 10+ g/cm³, which the density test alone called "rocky".
+    Mirrors classifyBody in web/src/procedural.ts.
     """
+    if pl_rade_earth is not None and pl_rade_earth >= GIANT_MIN_RADIUS_EARTH:
+        return "gas_giant"
+    if (pl_dens_gcc is None and pl_rade_earth is None
+            and pl_bmasse is not None and pl_bmasse >= GIANT_MIN_MASS_EARTH):
+        return "gas_giant"
     if pl_dens_gcc is not None:
         if pl_dens_gcc >= 4.0:
             return "rocky"
@@ -162,7 +184,9 @@ def derive_scene_hints(planet: dict) -> dict:
     Expected planet keys (any may be None): st_teff, st_rad, st_lum,
     pl_orbsmax, pl_orbper, pl_insol, pl_eqt, pl_dens, pl_rade.
     """
-    body_type = body_type_from_density(planet.get("pl_dens"), planet.get("pl_rade"))
+    body_type = body_type_from_density(
+        planet.get("pl_dens"), planet.get("pl_rade"), planet.get("pl_bmasse"),
+    )
     insol = planet.get("pl_insol")
     if insol is None:
         insol = _insolation_from_lum(planet)

@@ -1,34 +1,30 @@
 import { useEffect, useRef, useState } from 'react';
 import type { BinaryCompanion, PlanetDetail, PlanetSummary } from '../api';
-import { estimateStarRadiusRsun, planetVisual, starColor } from '../procedural';
+import { computedEquilibriumTemp, estimateStarRadiusRsun, estimateStarTeff, measuredBodyColor, planetVisual, shadeHex, shiftTowardRed, spectralTypeToColor, starDisplayColor, teffToRgbHex, tintStarHex } from '../procedural';
 import { useSvgZoomPan, type ViewBox } from '../lib/useSvgZoomPan';
+import UfoFlyby from './UfoFlyby';
 
 type Props = {
   planet: PlanetDetail;
   siblings?: PlanetSummary[] | null;
-  bp_rp?: number | null;
   companions?: BinaryCompanion[];
   // System distance in parsecs (from Gaia or planet.sy_dist) — needed to
   // convert each companion's separation_arcsec into AU so we can decide
   // whether to draw it inside or outside the planet's orbit ellipse.
   distancePc?: number | null;
+  /** Curated effective temperature (K) for self-luminous planets; same value
+      the 3D scene uses for the planet's color. */
+  effectiveTempK?: number | null;
+  /** Curated albedo (and blue-reflection tint), same as the 3D body uses. */
+  albedo?: { value: number; reflectionTint: string | null } | null;
+  /** Atmosphere color from detected molecules, same as the 3D haze layer. */
+  atmosphereTint?: string;
 };
 
-// Companion star color from spectral type. L/T/Y are brown dwarfs, D is a
-// white dwarf — both render in the deep-red range; OBAFGKM follow the usual
-// hot-blue → cool-red gradient. Mirrors the 3D scene's CompanionStar coloring.
+// Companion star color, computed exactly as the 3D scene does (spectral-type
+// base color + representative-temperature tint), so the two views agree.
 function companionColor(spectype: string | null): string {
-  if (!spectype) return '#ffe6c0';
-  const letter = spectype.trim().charAt(0).toUpperCase();
-  switch (letter) {
-    case 'O': case 'B': return '#a4c8ff';
-    case 'A':           return '#dce6ff';
-    case 'F': case 'G': return '#fff7d2';
-    case 'K':           return '#ffd49a';
-    case 'M':           return '#ff9b6a';
-    case 'L': case 'T': case 'Y': case 'D': return '#cf5040';
-    default:            return '#ffe6c0';
-  }
+  return tintStarHex(spectralTypeToColor(spectype), estimateStarTeff(spectype));
 }
 
 // Recover a semi-major axis when only the orbital period is recorded. Some
@@ -117,13 +113,27 @@ function formatPeriod(days: number): string {
   return `${(days / 365.25).toFixed(2)} yr`;
 }
 
-export default function PlanetCard({ planet, siblings, bp_rp, companions, distancePc }: Props) {
+export default function PlanetCard({ planet, siblings, companions, distancePc, effectiveTempK, albedo, atmosphereTint }: Props) {
   const [paused, setPaused] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const [realSize, setRealSize] = useState(false);
   const t = useAnimationTime(!paused);
-  const visual = planetVisual(planet.pl_eqt, planet.pl_dens, planet.pl_rade);
-  const star = starColor(bp_rp ?? null, planet.st_teff);
+  // Catalog pl_eqt, or computed from the star and orbit when it's missing.
+  const eqtComputed = planet.pl_eqt == null
+    ? computedEquilibriumTemp(planet.st_teff, planet.st_rad, planet.pl_orbsmax)
+    : null;
+  const baseVisual = planetVisual(
+    planet.pl_eqt ?? eqtComputed, planet.pl_dens, planet.pl_rade,
+    effectiveTempK ?? null, planet.pl_bmasse, eqtComputed != null,
+  );
+  // Measured reflectance (albedo, blue-reflection tint) where curated.
+  const visual = {
+    ...baseVisual,
+    fillColor: measuredBodyColor(baseVisual.fillColor, albedo?.value ?? null, albedo?.reflectionTint ?? null),
+  };
+  const hazeColor = atmosphereTint ?? visual.fillColor;
+  // Same color the 3D scene renders for this star (procedural.ts).
+  const star = starDisplayColor(planet.st_teff);
 
   // ESC key closes the expanded view; lock body scroll while open.
   useEffect(() => {
@@ -238,7 +248,11 @@ export default function PlanetCard({ planet, siblings, bp_rp, companions, distan
 
   // Circumbinary: two stars orbit each other at the shared focus.
   const isBinary = planet.cb_flag === 1;
-  const star2Color = starColor(null, Math.min(4500, (planet.st_teff ?? 5000) * 0.7));
+  // Secondary of a circumbinary pair, matching the 3D scene's BinaryPhotospheres.
+  const star2Color = tintStarHex(
+    shiftTowardRed(teffToRgbHex(planet.st_teff)),
+    planet.st_teff != null ? planet.st_teff * 0.65 : 5778,
+  );
   const cbSep = starRadius;
   const cbStarR = Math.max(4, displayStarRadius * 0.70);
   const cbAngle = (2 * Math.PI * t) / Math.max(1, animSec / 4);
@@ -250,38 +264,54 @@ export default function PlanetCard({ planet, siblings, bp_rp, companions, distan
   const singleOrbitContent = (
       <>
         <defs>
-          {/* Star: hot bright nucleus → full color → soft outer */}
-          <radialGradient id={`star-${id}`} cx="38%" cy="38%">
-            <stop offset="0%" stopColor="#ffffff" stopOpacity="0.95" />
-            <stop offset="35%" stopColor={star} stopOpacity="1" />
-            <stop offset="100%" stopColor={star} stopOpacity="0.9" />
+          {/* Star, matching the 3D view's far-away look: a centered,
+              saturated white-hot disc that takes on the star's color only
+              toward the edge (an emitter, not a lit ball), plus glare that
+              starts just inside the rim so the edge isn't a hard circle. */}
+          <radialGradient id={`star-${id}`} cx="50%" cy="50%">
+            <stop offset="0%" stopColor="#ffffff" stopOpacity="1" />
+            <stop offset="55%" stopColor="#ffffff" stopOpacity="1" />
+            <stop offset="100%" stopColor={star} stopOpacity="1" />
           </radialGradient>
+          {/* Glare: the corona circle is 2.6× the disc, so the rim sits at
+              ~38%. Opaque-ish just inside the rim, fading outward. */}
           <radialGradient id={`corona-${id}`} cx="50%" cy="50%">
-            <stop offset="0%" stopColor={star} stopOpacity="0.5" />
-            <stop offset="35%" stopColor={star} stopOpacity="0.2" />
+            <stop offset="30%" stopColor={star} stopOpacity="0" />
+            <stop offset="38%" stopColor={star} stopOpacity="0.75" />
+            <stop offset="55%" stopColor={star} stopOpacity="0.28" />
             <stop offset="100%" stopColor={star} stopOpacity="0" />
           </radialGradient>
           {isBinary && (
-            <radialGradient id={`star2-${id}`} cx="38%" cy="38%">
-              <stop offset="0%" stopColor="#ffffff" stopOpacity="0.9" />
-              <stop offset="35%" stopColor={star2Color} stopOpacity="1" />
-              <stop offset="100%" stopColor={star2Color} stopOpacity="0.85" />
-            </radialGradient>
+            <>
+              <radialGradient id={`star2-${id}`} cx="50%" cy="50%">
+                <stop offset="0%" stopColor="#ffffff" stopOpacity="1" />
+                <stop offset="45%" stopColor="#ffffff" stopOpacity="1" />
+                <stop offset="100%" stopColor={star2Color} stopOpacity="1" />
+              </radialGradient>
+              <radialGradient id={`corona2-${id}`} cx="50%" cy="50%">
+                <stop offset="30%" stopColor={star2Color} stopOpacity="0" />
+                <stop offset="38%" stopColor={star2Color} stopOpacity="0.75" />
+                <stop offset="55%" stopColor={star2Color} stopOpacity="0.28" />
+                <stop offset="100%" stopColor={star2Color} stopOpacity="0" />
+              </radialGradient>
+            </>
           )}
 
-          {/* Planet: dayside facing the star, nightside opposite */}
-          <radialGradient id={`planet-${id}`} cx={`${litX}%`} cy={`${litY}%`}>
-            <stop offset="0%" stopColor="rgba(255,255,255,0.35)" />
-            <stop offset="25%" stopColor={visual.fillColor} stopOpacity="1" />
-            <stop offset="75%" stopColor={visual.fillColor} stopOpacity="0.95" />
-            <stop offset="100%" stopColor="rgba(0,0,0,0.55)" />
+          {/* Planet: dayside facing the star, nightside opposite. A soft
+              terminator into a dimmed (not black) night side: no specular
+              dot and no dark outline, so the body reads as a planet rather
+              than a lit plastic ball. */}
+          <radialGradient id={`planet-${id}`} cx={`${litX}%`} cy={`${litY}%`} r="85%">
+            <stop offset="0%" stopColor={shadeHex(visual.fillColor, 0.18)} />
+            <stop offset="40%" stopColor={visual.fillColor} />
+            <stop offset="100%" stopColor={shadeHex(visual.fillColor, -0.62)} />
           </radialGradient>
 
           {visual.bodyType !== 'uncertain' && (
             <radialGradient id={`haze-${id}`} cx="50%" cy="50%">
-              <stop offset="85%" stopColor={visual.fillColor} stopOpacity="0" />
-              <stop offset="98%" stopColor={visual.fillColor} stopOpacity="0.45" />
-              <stop offset="100%" stopColor={visual.fillColor} stopOpacity="0" />
+              <stop offset="85%" stopColor={hazeColor} stopOpacity="0" />
+              <stop offset="98%" stopColor={hazeColor} stopOpacity="0.45" />
+              <stop offset="100%" stopColor={hazeColor} stopOpacity="0" />
             </radialGradient>
           )}
 
@@ -423,20 +453,24 @@ export default function PlanetCard({ planet, siblings, bp_rp, companions, distan
         {/* Host star — single or circumbinary pair orbiting their common focus */}
         {isBinary ? (
           <>
-            <circle cx={focusX} cy={focusY} r={cbSep + cbStarR * 2.5} fill={`url(#corona-${id})`} />
             <circle cx={cbStar1.x} cy={cbStar1.y} r={cbStarR} fill={`url(#star-${id})`}>
               <title>Primary star: {planet.hostname} A</title>
             </circle>
             <circle cx={cbStar2.x} cy={cbStar2.y} r={cbStarR * 0.82} fill={`url(#star2-${id})`}>
               <title>Companion star: {planet.hostname} B — {planet.pl_name} orbits both stars</title>
             </circle>
+            <circle cx={cbStar1.x} cy={cbStar1.y} r={cbStarR * 2.6} fill={`url(#corona-${id})`}
+                    style={{ mixBlendMode: 'screen', pointerEvents: 'none' }} />
+            <circle cx={cbStar2.x} cy={cbStar2.y} r={cbStarR * 0.82 * 2.6} fill={`url(#corona2-${id})`}
+                    style={{ mixBlendMode: 'screen', pointerEvents: 'none' }} />
           </>
         ) : (
           <>
-            <circle cx={focusX} cy={focusY} r={displayStarRadius * 2.6} fill={`url(#corona-${id})`} />
             <circle cx={focusX} cy={focusY} r={displayStarRadius} fill={`url(#star-${id})`}>
               <title>Host star: {planet.hostname} ({planet.st_spectype ?? 'spectral type unknown'})</title>
             </circle>
+            <circle cx={focusX} cy={focusY} r={displayStarRadius * 2.6} fill={`url(#corona-${id})`}
+                    style={{ mixBlendMode: 'screen', pointerEvents: 'none' }} />
           </>
         )}
 
@@ -503,6 +537,8 @@ export default function PlanetCard({ planet, siblings, bp_rp, companions, distan
       eqt: number | null;
       dens: number | null;
       rade: number | null;
+      mass: number | null;
+      eqtComputed?: boolean;
     };
 
     const orbiters: Orbiter[] = [
@@ -516,6 +552,7 @@ export default function PlanetCard({ planet, siblings, bp_rp, companions, distan
         eqt: planet.pl_eqt,
         dens: planet.pl_dens,
         rade: planet.pl_rade,
+        mass: planet.pl_bmasse,
       },
       ...sibsWithEff.map(({ s, eff }) => ({
         key: s.pl_name.replace(/[^a-zA-Z0-9]/g, '_'),
@@ -524,9 +561,11 @@ export default function PlanetCard({ planet, siblings, bp_rp, companions, distan
         a: eff,
         e: Math.max(0, Math.min(0.95, s.pl_orbeccen ?? 0)),
         period: s.pl_orbper,
-        eqt: s.pl_eqt,
+        eqt: s.pl_eqt ?? computedEquilibriumTemp(planet.st_teff, planet.st_rad, s.pl_orbsmax),
+        eqtComputed: s.pl_eqt == null,
         dens: null as number | null,
         rade: s.pl_rade,
+        mass: s.pl_bmasse,
       })),
     ];
 
@@ -578,7 +617,10 @@ export default function PlanetCard({ planet, siblings, bp_rp, companions, distan
         const ratio = o.rade / (stRad * SOLAR_TO_EARTH_RADII);
         return Math.max(4, Math.min(20, starRadius * Math.sqrt(Math.max(0, ratio)) * 1.2));
       })();
-      const vis = planetVisual(o.eqt, o.dens, o.rade);
+      const visBase = o.isPrimary
+        ? baseVisual
+        : planetVisual(o.eqt, o.dens, o.rade, null, o.mass, o.eqtComputed === true && o.eqt != null);
+      const vis = o.isPrimary ? visual : visBase;
       const dx = focusX - planetX;
       const dy = focusY - planetY;
       const dist = Math.hypot(dx, dy) || 1;
@@ -609,11 +651,10 @@ export default function PlanetCard({ planet, siblings, bp_rp, companions, distan
             </radialGradient>
           )}
           {drawn.map((d) => (
-            <radialGradient key={`pg-${d.o.key}`} id={`planet-multi-${d.o.key}`} cx={`${d.litX}%`} cy={`${d.litY}%`}>
-              <stop offset="0%" stopColor="rgba(255,255,255,0.35)" />
-              <stop offset="25%" stopColor={d.vis.fillColor} stopOpacity="1" />
-              <stop offset="75%" stopColor={d.vis.fillColor} stopOpacity="0.95" />
-              <stop offset="100%" stopColor="rgba(0,0,0,0.55)" />
+            <radialGradient key={`pg-${d.o.key}`} id={`planet-multi-${d.o.key}`} cx={`${d.litX}%`} cy={`${d.litY}%`} r="85%">
+              <stop offset="0%" stopColor={shadeHex(d.vis.fillColor, 0.18)} />
+              <stop offset="40%" stopColor={d.vis.fillColor} />
+              <stop offset="100%" stopColor={shadeHex(d.vis.fillColor, -0.62)} />
             </radialGradient>
           ))}
           {hasCompanions && outerCompanions.map((c, i) => (
@@ -767,6 +808,8 @@ export default function PlanetCard({ planet, siblings, bp_rp, companions, distan
         : `Animated visualization of ${planet.pl_name} orbiting host star ${planet.hostname}`}
       {...zoomPan.handlers}
     >
+      {/* Drawn first so it stays behind every body and orbit. */}
+      <UfoFlyby viewBox={modalNaturalVB} />
       {modalContent}
     </svg>
   );

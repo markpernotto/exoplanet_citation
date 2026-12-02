@@ -7,7 +7,8 @@ import { createXRStore, useXR, XR, XROrigin } from '@react-three/xr';
 import * as THREE from 'three';
 import { api, type BinaryCompanion, type DerivedMeasurementRow, type DiscoveryPaper, type OrbitalGeometryRecord, type PlanetDetail, type SceneResponse } from '../api';
 import LoadingBar from '../components/LoadingBar';
-import { estimateStarRadiusRsun, planetVisual } from '../procedural';
+import { atmosphereTintFromMolecules, bestDerived, focalAlbedo, focalEffectiveTeff } from '../lib/bestDerived';
+import { computedEquilibriumTemp, estimateStarRadiusRsun, estimateStarTeff, planetVisual, shiftTowardRed, spectralTypeToColor, tintStarHex } from '../procedural';
 import { humanizeHours } from '../lib/units';
 
 // Single module-level XR store. Persists across viewMode toggles even when
@@ -565,32 +566,6 @@ type Obliquity = {
 
 // Best derived row for a quantity on the focal planet, preferring a curated
 // deep-dive over a catalog bulk-promote when both exist for the same planet.
-function bestDerived(
-  derived: DerivedMeasurementRow[], plName: string, quantity: string,
-): DerivedMeasurementRow | undefined {
-  // Selection priority:
-  //   1. provenance = 'curated' beats everything else (curated deep dives win
-  //      over catalog bulk-promotes for the same planet+quantity).
-  //   2. Within the same provenance class, prefer the bibcode that sorts
-  //      lexicographically LAST. NASA EA bibcodes start with the publication
-  //      year (e.g. 2021PNAS..., 2014Natur...), so this picks the most recent
-  //      paper. More importantly it gives a stable, deterministic choice
-  //      independent of DB row order / array order: without a tie-breaker,
-  //      two same-provenance rows would resolve to whichever came first in
-  //      the scene payload, which is undefined.
-  let best: DerivedMeasurementRow | undefined;
-  for (const d of derived) {
-    if (d.pl_name !== plName || d.value == null || d.quantity !== quantity) continue;
-    if (!best) { best = d; continue; }
-    const dCurated = d.provenance === 'curated';
-    const bestCurated = best.provenance === 'curated';
-    if (dCurated && !bestCurated) { best = d; continue; }
-    if (!dCurated && bestCurated) continue;
-    // Same provenance class: most-recent bibcode wins (stable tie-breaker).
-    if ((d.bibcode ?? '') > (best.bibcode ?? '')) best = d;
-  }
-  return best;
-}
 
 function focalObliquity(
   derived: DerivedMeasurementRow[], plName: string,
@@ -789,64 +764,6 @@ function focalMassLoss(
   };
 }
 
-// Curated reflective albedo for the focal planet. Modulates the planet body's
-// reflected-light brightness in the renderer's "reflective" lighting mode
-// (the phase-curve / thermal-emission path is left alone — those planets are
-// emission-dominated and albedo doesn't drive their visible appearance).
-// Reference albedo of 0.30 is treated as the baseline (factor = 1.0); higher
-// values brighten reflection, lower values darken it. Prefer geometric_albedo
-// when present; fall back to bond_albedo.
-//
-// HD 189733 b carries a wavelength-dependent albedo (high in the blue,
-// suppressed beyond ~450 nm by sodium absorption). The curator note flags
-// this and the helper returns a non-null `reflectionTint` so the renderer
-// can tint reflected starlight blue — the famous "deep cobalt" visual.
-type FocalAlbedo = {
-  value: number;                  // 0-1 fraction
-  kind: 'geometric' | 'bond';
-  uncHi: number | null;
-  uncLo: number | null;
-  isUpperLimit: boolean;          // true when stored value is a non-detection bound
-  model: string | null;
-  bibcode: string | null;
-  curatorNote: string | null;
-  provenance: string;
-  reflectionTint: string | null;  // hex color for blue-leaning reflection (HD 189733 b)
-};
-
-function focalAlbedo(
-  derived: DerivedMeasurementRow[], plName: string,
-): FocalAlbedo | null {
-  // Geometric is the direct measurement of dayside reflectivity, so prefer
-  // it when both are available. Bond is what's reported for Kepler-10 b and
-  // a few others.
-  const geom = bestDerived(derived, plName, 'geometric_albedo');
-  const bond = bestDerived(derived, plName, 'bond_albedo');
-  const row = geom ?? bond;
-  if (!row?.value || row.value < 0) return null;
-  const kind: 'geometric' | 'bond' = geom != null ? 'geometric' : 'bond';
-  const note = (row.curator_note ?? '').toLowerCase();
-  const model = (row.model ?? '').toLowerCase();
-  // Wavelength-dependent / blue-tinted reflection (HD 189733 b). The
-  // curator note explicitly describes the deep-blue visual; we encode
-  // that as a reflection color the shader can mix into the body color.
-  const reflectionTint = (note.includes('blue') && note.includes('tint'))
-    || note.includes('deep-blue')
-    || note.includes('cobalt')
-    ? '#1a55c8' : null;
-  return {
-    value: row.value,
-    kind,
-    uncHi: row.unc_hi,
-    uncLo: row.unc_lo,
-    isUpperLimit: model.includes('upper limit'),
-    model: row.model,
-    bibcode: row.bibcode,
-    curatorNote: row.curator_note,
-    provenance: row.provenance,
-    reflectionTint,
-  };
-}
 
 function provenanceLabel(p: string): string {
   // Explicit mapping rather than "curated vs not-curated", because the DB
@@ -920,13 +837,6 @@ function stylizedSpinOmega(rotationVelocityKmS: number, pl_rade: number): number
 // model fits give an effective temperature in `planet_derived_measurements`.
 // Without this fallback the whole directly-imaged class renders as the
 // pl_eqt-null grey default.
-function focalEffectiveTeff(
-  derived: DerivedMeasurementRow[], plName: string,
-): number | null {
-  const row = bestDerived(derived, plName, 'effective_temperature');
-  if (!row || row.value == null || row.unit !== 'K') return null;
-  return row.value;
-}
 
 // System-level debris disk for the focal planet's host star. 5 systems
 // currently carry curated debris_disk_* rows (migration 090): bet Pic b,
@@ -4160,9 +4070,11 @@ function SceneContents({
             <PlanetBody
               position={[0, 0, 0]}
               radius={focalPlanetRadius}
-              pl_eqt={planet.pl_eqt}
+              pl_eqt={planet.pl_eqt ?? computedEquilibriumTemp(planet.st_teff, planet.st_rad, planet.pl_orbsmax)}
+              eqtIsComputed={planet.pl_eqt == null}
               pl_dens={planet.pl_dens}
               pl_rade={planet.pl_rade}
+              pl_bmasse={planet.pl_bmasse}
               emphasized
               name={planet.pl_name}
               onHover={setHovered}
@@ -4251,9 +4163,11 @@ function SceneContents({
               <PlanetBody
                 position={[0, 0, 0]}
                 radius={siblingRadius}
-                pl_eqt={s.pl_eqt}
+                pl_eqt={s.pl_eqt ?? computedEquilibriumTemp(planet.st_teff, planet.st_rad, s.pl_orbsmax)}
+                eqtIsComputed={s.pl_eqt == null}
                 pl_dens={s.pl_dens}
                 pl_rade={s.pl_rade}
+                pl_bmasse={s.pl_bmasse}
                 name={s.pl_name}
                 onHover={setHovered}
                 onClick={() => jumpTo(s.pl_name)}
@@ -4776,19 +4690,6 @@ function companionKind(spectype: string | null): string | null {
   return null;
 }
 
-function spectralTypeToColor(spectype: string | null): string {
-  if (!spectype) return '#ffe6c0';
-  const letter = spectype.trim().charAt(0).toUpperCase();
-  switch (letter) {
-    case 'O': case 'B': return '#a4c8ff';
-    case 'A':           return '#dce6ff';
-    case 'F': case 'G': return '#fff7d2';
-    case 'K':           return '#ffd49a';
-    case 'M':           return '#ff9b6a';
-    case 'L': case 'T': case 'Y': case 'D': return '#cf5040';
-    default:            return '#ffe6c0';
-  }
-}
 
 // ── photosphere ──────────────────────────────────────────────────────────
 // Custom shader for the visible disc of the star. Adds limb darkening (real
@@ -4844,15 +4745,8 @@ function Photosphere({ radius, color, teff, rotationPeriodDays, spot, haloIntens
   // a star sits from 5778K in either direction, the stronger the tint.
   // Cool tint ramp: full saturation push by ~3300K (deep M dwarf).
   // Hot tint ramp: full push by ~10000K (early B / late A).
-  const coolColor = Math.max(0, Math.min(1, (5778 - teffK) / 2500));
-  const hotTint   = Math.max(0, Math.min(1, (teffK - 5778) / 4200));
-  const saturated = new THREE.Color(color);
-  // Cool: suppress G + B → deeper orange / red (TRAPPIST-1, K dwarfs).
-  saturated.g *= 1.0 - coolColor * 0.7;
-  saturated.b *= 1.0 - coolColor * 0.85;
-  // Hot: suppress R + a little G → blue / blue-white (KELT-9, A/B stars).
-  saturated.r *= 1.0 - hotTint * 0.45;
-  saturated.g *= 1.0 - hotTint * 0.15;
+  // Shared with the planet-page preview (procedural.ts) so both views agree.
+  const saturated = new THREE.Color(tintStarHex(color, teffK));
 
   // Stylized IR pseudocolor override: in IR mode the photosphere's
   // visible-band saturated color and HDR boost are replaced by an
@@ -5416,18 +5310,6 @@ function BinaryPhotospheres({
 // secondary in a circumbinary pair when we don't know its true composition
 // (which is almost always the case — most secondaries in cb systems are
 // M-dwarfs that the spectroscopic data can't characterize independently).
-function shiftTowardRed(hex: string): string {
-  const M_DWARF_REF: [number, number, number] = [255, 130, 70];   // generic deep orange-red
-  const h = hex.replace('#', '');
-  const r = parseInt(h.substring(0, 2), 16);
-  const g = parseInt(h.substring(2, 4), 16);
-  const b = parseInt(h.substring(4, 6), 16);
-  const blend = (a: number, target: number) => Math.round(a * 0.5 + target * 0.5);
-  const nr = blend(r, M_DWARF_REF[0]);
-  const ng = blend(g, M_DWARF_REF[1]);
-  const nb = blend(b, M_DWARF_REF[2]);
-  return `#${nr.toString(16).padStart(2, '0')}${ng.toString(16).padStart(2, '0')}${nb.toString(16).padStart(2, '0')}`;
-}
 
 // ── orbit rings ──────────────────────────────────────────────────────────
 // Draws the planet's elliptical path around the sun (at one focus). Uses
@@ -6107,24 +5989,6 @@ function Starfield({ plName }: { plName: string }) {
 // Median effective temperature for a spectral class — feeds the Photosphere
 // shader's HDR ramp so a K-companion glows orange-yellow, an M-companion red,
 // a T brown dwarf deep crimson, etc. Falls back to Sun-like 5778 K.
-function estimateStarTeff(spectype: string | null): number {
-  if (!spectype) return 5778;
-  const letter = spectype.trim().charAt(0).toUpperCase();
-  switch (letter) {
-    case 'O': return 35000;
-    case 'B': return 18000;
-    case 'A': return 8500;
-    case 'F': return 6700;
-    case 'G': return 5800;
-    case 'K': return 4500;
-    case 'M': return 3200;
-    case 'L': return 1800;
-    case 'T': return 1000;
-    case 'Y': return 500;
-    case 'D': return 20000;   // typical white dwarf
-    default:  return 5778;
-  }
-}
 
 function PlanetBody({
   position,
@@ -6132,6 +5996,8 @@ function PlanetBody({
   pl_eqt,
   pl_dens,
   pl_rade,
+  pl_bmasse,
+  eqtIsComputed = false,
   emphasized,
   name,
   onHover,
@@ -6150,6 +6016,10 @@ function PlanetBody({
   pl_eqt: number | null;
   pl_dens: number | null;
   pl_rade: number | null;
+  /** Mass (Earth masses): classifies giants that have no radius or density. */
+  pl_bmasse?: number | null;
+  /** pl_eqt was computed from the star and orbit (not catalogued). */
+  eqtIsComputed?: boolean;
   /** Curated effective temperature (K), used as a color-stop fallback
       when pl_eqt is null. Applies to self-luminous directly-imaged
       planets — see focalEffectiveTeff() in this file. */
@@ -6194,8 +6064,8 @@ function PlanetBody({
   reflectionTint?: string | null;
 }) {
   const visual = useMemo(
-    () => planetVisual(pl_eqt, pl_dens, pl_rade, effectiveTempK ?? null),
-    [pl_eqt, pl_dens, pl_rade, effectiveTempK]
+    () => planetVisual(pl_eqt, pl_dens, pl_rade, effectiveTempK ?? null, pl_bmasse ?? null, eqtIsComputed),
+    [pl_eqt, pl_dens, pl_rade, effectiveTempK, pl_bmasse, eqtIsComputed]
   );
   const isGasGiant = visual.bodyType === 'gas_giant';
   const isIcyOrCold = visual.bodyType === 'rocky' && (pl_eqt ?? 999) < 273;
@@ -7172,26 +7042,6 @@ function PlanetAtmosphere({ radius, color }: { radius: number; color: string }) 
   );
 }
 
-// Compute an atmospheric tint color from detected molecule list. Defensible
-// per-molecule colors based on what each absorbs/reflects in the visible
-// spectrum. Only applies when the API returned curated molecule detections
-// for this planet (~30 planets currently).
-function atmosphereTintFromMolecules(
-  molecules: { molecule: string; detection: string }[] | undefined,
-): string | undefined {
-  if (!molecules || molecules.length === 0) return undefined;
-  const detected = molecules
-    .filter((m) => m.detection === 'detected')
-    .map((m) => m.molecule.toUpperCase());
-  if (detected.length === 0) return undefined;
-  // Priority: methane gives the strongest visible tint (Neptune-blue), then
-  // water (pale blue-cyan), then CO2 (tan), then sodium/potassium (yellow).
-  if (detected.includes('CH4')) return '#5b8aa8';
-  if (detected.includes('H2O')) return '#a8c4d8';
-  if (detected.includes('CO2')) return '#c8a878';
-  if (detected.some((m) => m === 'NA' || m === 'K')) return '#d8c468';
-  return undefined;
-}
 
 function PlanetLabel({ name, subtitle, vrSubtitle, yOffset = 0.012 }: {
   name: string; subtitle?: string;

@@ -5,6 +5,7 @@ import ChangeSource from '../components/ChangeSource';
 import GalaxyMap from '../components/GalaxyMap';
 import LoadingBar from '../components/LoadingBar';
 import PlanetCard from '../components/PlanetCard';
+import { atmosphereTintFromMolecules, focalAlbedo, focalEffectiveTeff } from '../lib/bestDerived';
 import { collectFacts } from '../lib/derived';
 import { formatMass, formatRadius, formatTemperature, humanizeHours, useUnitsMode, type Formatted, type UnitsMode } from '../lib/units';
 import { plainText } from '../lib/html';
@@ -149,9 +150,11 @@ export default function PlanetDetail() {
           <PlanetCard
             planet={planet}
             siblings={siblings?.results.filter((s) => s.pl_name !== planet.pl_name) ?? null}
-            bp_rp={hostStar?.bp_rp}
             companions={companions ?? undefined}
             distancePc={hostStar?.distance_gspphot_pc ?? planet.sy_dist ?? planet.distance_manual_pc ?? null}
+            effectiveTempK={derived ? focalEffectiveTeff(derived, planet.pl_name) : null}
+            albedo={derived ? focalAlbedo(derived, planet.pl_name) : null}
+            atmosphereTint={atmosphereTintFromMolecules(atmosphere?.detections.filter((m) => m.pl_name === planet.pl_name))}
           />
           <HostStarCard planet={planet} sectionDelay={4000} />
         </div>

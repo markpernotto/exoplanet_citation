@@ -1,14 +1,14 @@
 {
   "status": "ok",
-  "checked_at": "2026-12-03T06:05:33.471597+00:00",
+  "checked_at": "2026-12-04T06:05:56.287034+00:00",
   "freshness": {
-    "snapshot_date": "2026-12-03",
-    "source_retrieved_at": "2026-12-03T06:01:43.491158+00:00",
-    "freshness_hours": 0.06,
+    "snapshot_date": "2026-12-04",
+    "source_retrieved_at": "2026-12-04T06:01:41.113326+00:00",
+    "freshness_hours": 0.07,
     "slo_freshness_hours": 26,
     "status": "ok",
     "clock": "A (time since last extract)",
     "note": "Clock A approximation. Phase-1.x work upgrades to Clock B (time since upstream last_modified)."
   },
-  "recent_change_count": 82
+  "recent_change_count": 85
 }

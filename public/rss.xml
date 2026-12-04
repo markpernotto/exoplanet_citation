@@ -5,8 +5,26 @@
     <link>https://github.com/markpernotto/exoplanet_citation</link>
     <description>Newly confirmed and revised exoplanet records from the NASA Exoplanet Archive, diffed nightly. Surfaces NEW / REMOVED / Tier-A parameter changes only.</description>
     <language>en-us</language>
-    <lastBuildDate>Thu, 03 Dec 2026 06:05:33 +0000</lastBuildDate>
+    <lastBuildDate>Fri, 04 Dec 2026 06:05:56 +0000</lastBuildDate>
     <ttl>1440</ttl>
+    <item>
+      <title>New exoplanet confirmed: HD 112987 b</title>
+      <guid isPermaLink="false">change-3845</guid>
+      <pubDate>Fri, 04 Dec 2026 06:02:54 +0000</pubDate>
+      <description>New planet: HD 112987 b. Discovery reference: Lee et al. 2026 (https://ui.adsabs.harvard.edu/abs/2026AJ....172..300L/abstract)</description>
+    </item>
+    <item>
+      <title>New exoplanet confirmed: HIP 88962 b</title>
+      <guid isPermaLink="false">change-3848</guid>
+      <pubDate>Fri, 04 Dec 2026 06:02:54 +0000</pubDate>
+      <description>New planet: HIP 88962 b. Discovery reference: Boss et al. 2026 (https://ui.adsabs.harvard.edu/abs/2026arXiv261116032B/abstract)</description>
+    </item>
+    <item>
+      <title>New exoplanet confirmed: TOI-6981 b</title>
+      <guid isPermaLink="false">change-3857</guid>
+      <pubDate>Fri, 04 Dec 2026 06:02:54 +0000</pubDate>
+      <description>New planet: TOI-6981 b. Discovery reference: Scott et al. 2026 (https://ui.adsabs.harvard.edu/abs/2026arXiv260937597S/abstract)</description>
+    </item>
     <item>
       <title>Exoplanet removed: Gliese 48 b</title>
       <guid isPermaLink="false">change-3788</guid>

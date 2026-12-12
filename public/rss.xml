@@ -5,8 +5,44 @@
     <link>https://github.com/markpernotto/exoplanet_citation</link>
     <description>Newly confirmed and revised exoplanet records from the NASA Exoplanet Archive, diffed nightly. Surfaces NEW / REMOVED / Tier-A parameter changes only.</description>
     <language>en-us</language>
-    <lastBuildDate>Fri, 11 Dec 2026 06:05:28 +0000</lastBuildDate>
+    <lastBuildDate>Sat, 12 Dec 2026 06:05:21 +0000</lastBuildDate>
     <ttl>1440</ttl>
+    <item>
+      <title>New exoplanet confirmed: Gaia-14 AB b</title>
+      <guid isPermaLink="false">change-3864</guid>
+      <pubDate>Sat, 12 Dec 2026 06:02:31 +0000</pubDate>
+      <description>New planet: Gaia-14 AB b. Discovery reference: Gaia Collaboration et al. 2026 (https://scixplorer.org/abs/2026arXiv261206171G/abstract)</description>
+    </item>
+    <item>
+      <title>Exoplanet removed: Kepler-1541 b</title>
+      <guid isPermaLink="false">change-3866</guid>
+      <pubDate>Sat, 12 Dec 2026 06:02:31 +0000</pubDate>
+      <description>Removed planet: Kepler-1541 b. Discovery reference: Morton et al. 2016 (https://ui.adsabs.harvard.edu/abs/2016ApJ...822...86M/abstract)</description>
+    </item>
+    <item>
+      <title>Parameter update — Kepler-80 f: pl_bmasse</title>
+      <guid isPermaLink="false">change-3868</guid>
+      <pubDate>Sat, 12 Dec 2026 06:02:31 +0000</pubDate>
+      <description>Kepler-80 f pl_bmasse: 12651.5 → 4459.73. Source: Ofir et al. 2025 (https://ui.adsabs.harvard.edu/abs/2025AJ....169...90O/abstract)</description>
+    </item>
+    <item>
+      <title>New exoplanet confirmed: PDS 70 e</title>
+      <guid isPermaLink="false">change-3872</guid>
+      <pubDate>Sat, 12 Dec 2026 06:02:31 +0000</pubDate>
+      <description>New planet: PDS 70 e. Discovery reference: Gaia Collaboration et al. 2026 (https://scixplorer.org/abs/2026arXiv261206171G/abstract)</description>
+    </item>
+    <item>
+      <title>Parameter update — TOI-942 b: pl_bmasse</title>
+      <guid isPermaLink="false">change-3874</guid>
+      <pubDate>Sat, 12 Dec 2026 06:02:31 +0000</pubDate>
+      <description>TOI-942 b pl_bmasse: 826.358 → 16.0. Source: Carleo et al. 2021 (https://ui.adsabs.harvard.edu/abs/2021A&amp;A...645A..71C/abstract). Previously: Zhou et al. 2021</description>
+    </item>
+    <item>
+      <title>Parameter update — kap CrB b: pl_bmasse</title>
+      <guid isPermaLink="false">change-3875</guid>
+      <pubDate>Sat, 12 Dec 2026 06:02:31 +0000</pubDate>
+      <description>kap CrB b pl_bmasse: 591.1638 → 635.66. Source: Baines et al. 2013 (https://ui.adsabs.harvard.edu/abs/2013ApJ...771L..17B/abstract)</description>
+    </item>
     <item>
       <title>New exoplanet confirmed: HD 112987 b</title>
       <guid isPermaLink="false">change-3845</guid>
@@ -138,138 +174,6 @@
       <guid isPermaLink="false">change-3840</guid>
       <pubDate>Fri, 20 Nov 2026 06:02:48 +0000</pubDate>
       <description>pi Men d pl_orbper: 124.64 → 123.1. Source: Larsen et al. 2026 (https://ui.adsabs.harvard.edu/abs/2026AJ....172..159L/abstract). Previously: Hatzes et al. 2022</description>
-    </item>
-    <item>
-      <title>Parameter update — Gaia-4 b: pl_orbper</title>
-      <guid isPermaLink="false">change-3682</guid>
-      <pubDate>Thu, 12 Nov 2026 06:03:14 +0000</pubDate>
-      <description>Gaia-4 b pl_orbper: 571.3 → 588.58. Source: Barbato et al. 2026 (https://ui.adsabs.harvard.edu/abs/2026A&amp;A...712A.213B/abstract). Previously: Stefánsson et al. 2025</description>
-    </item>
-    <item>
-      <title>Parameter update — Gaia-4 b: pl_bmasse</title>
-      <guid isPermaLink="false">change-3683</guid>
-      <pubDate>Thu, 12 Nov 2026 06:03:14 +0000</pubDate>
-      <description>Gaia-4 b pl_bmasse: 3750.3752026 → 3626.42212387. Source: Barbato et al. 2026 (https://ui.adsabs.harvard.edu/abs/2026A&amp;A...712A.213B/abstract). Previously: Stefánsson et al. 2025</description>
-    </item>
-    <item>
-      <title>Parameter update — HD 219134 b: pl_rade</title>
-      <guid isPermaLink="false">change-3696</guid>
-      <pubDate>Thu, 12 Nov 2026 06:03:14 +0000</pubDate>
-      <description>HD 219134 b pl_rade: 1.602 → 1.554. Source: Bétrisey et al. 2026 (https://ui.adsabs.harvard.edu/abs/2026arXiv261013200B/abstract). Previously: Gillon et al. 2017</description>
-    </item>
-    <item>
-      <title>Parameter update — HD 219134 b: pl_bmasse</title>
-      <guid isPermaLink="false">change-3697</guid>
-      <pubDate>Thu, 12 Nov 2026 06:03:14 +0000</pubDate>
-      <description>HD 219134 b pl_bmasse: 4.74 → 4.608. Source: Bétrisey et al. 2026 (https://ui.adsabs.harvard.edu/abs/2026arXiv261013200B/abstract). Previously: Gillon et al. 2017</description>
-    </item>
-    <item>
-      <title>Parameter update — HD 219134 c: pl_rade</title>
-      <guid isPermaLink="false">change-3705</guid>
-      <pubDate>Thu, 12 Nov 2026 06:03:14 +0000</pubDate>
-      <description>HD 219134 c pl_rade: 1.511 → 1.465. Source: Bétrisey et al. 2026 (https://ui.adsabs.harvard.edu/abs/2026arXiv261013200B/abstract). Previously: Gillon et al. 2017</description>
-    </item>
-    <item>
-      <title>Parameter update — HD 219134 c: pl_bmasse</title>
-      <guid isPermaLink="false">change-3706</guid>
-      <pubDate>Thu, 12 Nov 2026 06:03:14 +0000</pubDate>
-      <description>HD 219134 c pl_bmasse: 4.36 → 4.244. Source: Bétrisey et al. 2026 (https://ui.adsabs.harvard.edu/abs/2026arXiv261013200B/abstract). Previously: Gillon et al. 2017</description>
-    </item>
-    <item>
-      <title>Parameter update — HD 219134 d: pl_rade</title>
-      <guid isPermaLink="false">change-3714</guid>
-      <pubDate>Thu, 12 Nov 2026 06:03:14 +0000</pubDate>
-      <description>HD 219134 d pl_rade: 1.61 → 1.554. Source: Bétrisey et al. 2026 (https://ui.adsabs.harvard.edu/abs/2026arXiv261013200B/abstract). Previously: Gillon et al. 2017</description>
-    </item>
-    <item>
-      <title>Parameter update — HD 219134 f: pl_rade</title>
-      <guid isPermaLink="false">change-3721</guid>
-      <pubDate>Thu, 12 Nov 2026 06:03:14 +0000</pubDate>
-      <description>HD 219134 f pl_rade: 1.31 → 1.262. Source: Bétrisey et al. 2026 (https://ui.adsabs.harvard.edu/abs/2026arXiv261013200B/abstract). Previously: Gillon et al. 2017</description>
-    </item>
-    <item>
-      <title>New exoplanet confirmed: HIP 105707 b</title>
-      <guid isPermaLink="false">change-3728</guid>
-      <pubDate>Thu, 12 Nov 2026 06:03:14 +0000</pubDate>
-      <description>New planet: HIP 105707 b. Discovery reference: Barbato et al. 2026 (https://ui.adsabs.harvard.edu/abs/2026A&amp;A...712A.213B/abstract)</description>
-    </item>
-    <item>
-      <title>Parameter update — K2-233 b: pl_rade</title>
-      <guid isPermaLink="false">change-3736</guid>
-      <pubDate>Thu, 12 Nov 2026 06:03:14 +0000</pubDate>
-      <description>K2-233 b pl_rade: 1.315 → 1.248. Source: Fardella et al. 2026 (https://ui.adsabs.harvard.edu/abs/2026arXiv261009954F/abstract). Previously: Barragán et al. 2023</description>
-    </item>
-    <item>
-      <title>Parameter update — K2-233 b: pl_bmasse</title>
-      <guid isPermaLink="false">change-3737</guid>
-      <pubDate>Thu, 12 Nov 2026 06:03:14 +0000</pubDate>
-      <description>K2-233 b pl_bmasse: 2.4 → 3.4. Source: Fardella et al. 2026 (https://ui.adsabs.harvard.edu/abs/2026arXiv261009954F/abstract). Previously: Barragán et al. 2023</description>
-    </item>
-    <item>
-      <title>Parameter update — K2-233 c: pl_rade</title>
-      <guid isPermaLink="false">change-3745</guid>
-      <pubDate>Thu, 12 Nov 2026 06:03:14 +0000</pubDate>
-      <description>K2-233 c pl_rade: 1.272 → 1.186. Source: Fardella et al. 2026 (https://ui.adsabs.harvard.edu/abs/2026arXiv261009954F/abstract). Previously: Barragán et al. 2023</description>
-    </item>
-    <item>
-      <title>Parameter update — K2-233 c: pl_bmasse</title>
-      <guid isPermaLink="false">change-3746</guid>
-      <pubDate>Thu, 12 Nov 2026 06:03:14 +0000</pubDate>
-      <description>K2-233 c pl_bmasse: 4.6 → 4.7. Source: Fardella et al. 2026 (https://ui.adsabs.harvard.edu/abs/2026arXiv261009954F/abstract). Previously: Barragán et al. 2023</description>
-    </item>
-    <item>
-      <title>Parameter update — K2-233 d: pl_rade</title>
-      <guid isPermaLink="false">change-3754</guid>
-      <pubDate>Thu, 12 Nov 2026 06:03:14 +0000</pubDate>
-      <description>K2-233 d pl_rade: 2.363 → 2.301. Source: Fardella et al. 2026 (https://ui.adsabs.harvard.edu/abs/2026arXiv261009954F/abstract). Previously: Barragán et al. 2023</description>
-    </item>
-    <item>
-      <title>Parameter update — K2-233 d: pl_bmasse</title>
-      <guid isPermaLink="false">change-3755</guid>
-      <pubDate>Thu, 12 Nov 2026 06:03:14 +0000</pubDate>
-      <description>K2-233 d pl_bmasse: 10.3 → 5.6. Source: Fardella et al. 2026 (https://ui.adsabs.harvard.edu/abs/2026arXiv261009954F/abstract). Previously: Barragán et al. 2023</description>
-    </item>
-    <item>
-      <title>New exoplanet confirmed: KMT-2026-BLG-0083L b</title>
-      <guid isPermaLink="false">change-3763</guid>
-      <pubDate>Thu, 12 Nov 2026 06:03:14 +0000</pubDate>
-      <description>New planet: KMT-2026-BLG-0083L b. Discovery reference: Han et al. 2026 (https://ui.adsabs.harvard.edu/abs/2026PASP..138i4404H/abstract)</description>
-    </item>
-    <item>
-      <title>New exoplanet confirmed: KMT-2026-BLG-0083L c</title>
-      <guid isPermaLink="false">change-3764</guid>
-      <pubDate>Thu, 12 Nov 2026 06:03:14 +0000</pubDate>
-      <description>New planet: KMT-2026-BLG-0083L c. Discovery reference: Han et al. 2026 (https://ui.adsabs.harvard.edu/abs/2026PASP..138i4404H/abstract)</description>
-    </item>
-    <item>
-      <title>Parameter update — TIC 219893931 b: pl_rade</title>
-      <guid isPermaLink="false">change-3770</guid>
-      <pubDate>Thu, 12 Nov 2026 06:03:14 +0000</pubDate>
-      <description>TIC 219893931 b pl_rade: 2.92 → 3.03. Source: Lastovka et al. 2026 (https://ui.adsabs.harvard.edu/abs/2026arXiv261028518L/abstract). Previously: Hotnisky et al. 2026</description>
-    </item>
-    <item>
-      <title>Parameter update — TIC 219893931 b: pl_bmasse</title>
-      <guid isPermaLink="false">change-3771</guid>
-      <pubDate>Thu, 12 Nov 2026 06:03:14 +0000</pubDate>
-      <description>TIC 219893931 b pl_bmasse: 8.85 → 9.43. Source: Calculated by NASA Exoplanet Archive (https://exoplanetarchive.ipac.caltech.edu/docs/pscp_calc.html)</description>
-    </item>
-    <item>
-      <title>New exoplanet confirmed: TIC 220432308 b</title>
-      <guid isPermaLink="false">change-3777</guid>
-      <pubDate>Thu, 12 Nov 2026 06:03:14 +0000</pubDate>
-      <description>New planet: TIC 220432308 b. Discovery reference: Lastovka et al. 2026 (https://ui.adsabs.harvard.edu/abs/2026arXiv261028518L/abstract)</description>
-    </item>
-    <item>
-      <title>New exoplanet confirmed: TOI-4596 b</title>
-      <guid isPermaLink="false">change-3781</guid>
-      <pubDate>Thu, 12 Nov 2026 06:03:14 +0000</pubDate>
-      <description>New planet: TOI-4596 b. Discovery reference: Handley et al. 2026 (https://ui.adsabs.harvard.edu/abs/2026ApJ..1011...42H/abstract)</description>
-    </item>
-    <item>
-      <title>New exoplanet confirmed: TYC 4998-437-1 b</title>
-      <guid isPermaLink="false">change-3787</guid>
-      <pubDate>Thu, 12 Nov 2026 06:03:14 +0000</pubDate>
-      <description>New planet: TYC 4998-437-1 b. Discovery reference: Barbato et al. 2026 (https://ui.adsabs.harvard.edu/abs/2026A&amp;A...712A.213B/abstract)</description>
     </item>
   </channel>
 </rss>

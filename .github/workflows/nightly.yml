@@ -111,6 +111,14 @@ jobs:
         if: steps.check.outputs.exists != 't'
         run: python -m etl.diff
 
+      # Re-derive the archive-promoted obliquity / stellar spin / inclination
+      # rows from tonight's snapshot so they track the archive's default
+      # solutions (they went stale as one-time copies; see migration 130).
+      # Curated rows are never touched. The log lists every change.
+      - name: Refresh archive-promoted measurements
+        if: steps.check.outputs.exists != 't'
+        run: python -m etl.refresh_archive_promotes
+
       - name: Enrich host stars from Gaia DR3
         if: steps.check.outputs.exists != 't'
         run: python -m etl.enrich_gaia

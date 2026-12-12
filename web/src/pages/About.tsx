@@ -97,8 +97,17 @@ export default function About() {
           Atmospheric observation campaigns and molecule detections are
           aggregated from published sources. The 3D scene viewer renders each
           system at true linear orbital scale, applies measured mutual
-          inclinations where available, and generates per-vantage starfields
-          from Gaia DR3 sources.
+          inclinations where available, and renders a sky for each vantage.
+          Stars brighter than magnitude 10 as seen from Earth (within about
+          2 kpc) are Gaia DR3 stars, placed by their measured positions and
+          colors. Fainter stars and the diffuse Milky Way glow are modeled
+          from the <a href="https://doi.org/10.1146/annurev-astro-081915-023441" target="_blank" rel="noopener noreferrer">Bland-Hawthorn
+          &amp; Gerhard (2016)</a> density profiles, so from distant hosts
+          (microlensing systems toward the bulge, for example) nearly the
+          whole sky is modeled. Two choices favor visibility over realism:
+          interstellar dust is reduced about 10× from its measured midplane
+          value so the bulge is not hidden, and the spiral arms are a
+          generic four-arm pattern rather than measured arm positions.
         </p>
         <p style={{ margin: '1rem 0 0.4rem', lineHeight: 1.65, fontSize: '0.95rem' }}>
           Two data-quality observations from the v0.1 release worth noting

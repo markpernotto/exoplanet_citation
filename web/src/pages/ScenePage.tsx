@@ -2461,6 +2461,15 @@ function PlaybackControls({
           ? 'orbits at true AU, so the sun arcs across the sky at the true rate from your orbital position.'
           : `orbits at true AU; bodies exaggerated ~${BODY_EXAG}× so they're visible.`}
       </p>
+      <p style={{ margin: '0.35rem 0 0', fontSize: '0.68rem', color: 'var(--fg-muted)', lineHeight: 1.4 }}>
+        <strong style={{ color: 'var(--fg-muted)' }}>Sky:</strong>{' '}
+        stars brighter than magnitude 10 from Earth (within ~2 kpc) are Gaia DR3 stars; fainter
+        stars and the Milky Way glow are modeled on{' '}
+        <a href="https://doi.org/10.1146/annurev-astro-081915-023441" target="_blank" rel="noopener noreferrer">
+          Bland-Hawthorn &amp; Gerhard 2016
+        </a>
+        , with dust reduced ~10× and generic spiral arms so the galaxy stays visible.
+      </p>
       <EnterVRButton />
     </div>
   );

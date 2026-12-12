@@ -37,6 +37,20 @@ migration number) rather than deleting it.
   obliquity, 087 `st_vsin`).
 - **Renderer impact:** none visible (spots are skipped for periods <= 0), but
   the value is shown in the Host-star rotation panel.
+- **Audit 2026-12-12:** of ~5,500 rows copied by 086/087/127, ~280 had drifted
+  (104 switched reference, 174 new, 3 now limits, 4 orphaned, 1 revised).
+  Also found: 137 rows stored A&A bibcodes URL-encoded (`A%26A`), which the
+  web app double-encodes into broken ADS links.
+- **Applied 2026-12-12:** verified after apply: 2,332 inclination, 2,007
+  v sin i, 911 rotation, 240 projected and 67 true obliquity rows; 0
+  URL-encoded bibcodes; eps Ind A b now 18.33 d (2026AJ....172..115S).
+- **Fix:** migration 130 re-derives all
+  archive-provenance rows for the five quantities from the current snapshot
+  and decodes the bibcodes; `etl/refresh_archive_promotes.py` repeats this
+  nightly after the load (new step in `nightly.yml`). Curated rows untouched.
+- **Follow-up (literature, not archive):** WASP-156 b projected obliquity
+  moves 105.7° (Bourrier et al. 2023) → -8° (2026MNRAS.551ag996L) with the
+  refresh. Polar vs aligned; check both primary sources.
 
 ### 2. b Cen AB: no stellar temperature (found 2026-11-25)
 
@@ -92,6 +106,14 @@ migration number) rather than deleting it.
     2019, ApJ 885, 131).
   - Dust: keep reduced and labeled, or offer realistic dust as a view option.
 - **Also affects:** any "toward the galactic center" collection caption.
+  (Checked 2026-12-12: no such caption exists in `web/src` or `api/`.)
+- **Done 2026-12-12 (disclosure):** the scene now shows a "Sky:" line under
+  "Scale:" (Gaia DR3 for stars brighter than mag 10 from Earth; fainter stars
+  and glow modeled on Bland-Hawthorn & Gerhard 2016, ARA&A 54, 529, DOI
+  10.1146/annurev-astro-081915-023441; dust reduced ~10×; generic arms), and
+  the About page's Methods paragraph says the same.
+- **Still open:** measured spiral arms (Reid et al. 2019); a realistic-dust
+  view option; the sky line is HTML only, so VR has no disclosure yet.
 
 ### 5. 51 Eri b: implausible equilibrium temperature (found 2026-11-25)
 
@@ -134,5 +156,12 @@ only: no estimates (e.g. no mass-luminosity estimates for microlensing hosts).
   part): giants >= 6 R_Earth and mass-only objects >= 95 M_Earth now classify
   as giants in both classifiers (2026-11-25). The composition-line wording
   ("Density 2.45× Earth's (5.51 g/cc)") is still open.
-
-(none yet)
+- **"Beyond the basics" card treats dense giants as rocky** (item 3, planet
+  page part, 2026-12-12): `web/src/lib/derived.ts` now applies the same
+  giant-by-size rules (>= 6 R_Earth, or mass-only >= 95 M_Earth) before
+  density in the composition, surface-gravity and atmospheric-chemistry
+  facts. mu2 Sco b now reads "Massive, compressed gas giant" with no surface
+  gravity; mass-only giants (51 Eri b) get atmospheric chemistry instead of
+  surface conditions. Wording now reads "Density 2.45× Earth's (Earth: 5.51
+  g/cc)". Giants of 0.5-1.5 g/cc now read "Gas giant" instead of "Gas/ice
+  giant" or "Water/ice world".

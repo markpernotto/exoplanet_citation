@@ -1,7 +1,9 @@
 // Derived planet/star properties — anything we can compute or infer from
 // the typed columns. These power the "Beyond the basics" card.
 import type { UnitsMode } from './units';
+import { GIANT_MIN_MASS_EARTH, GIANT_MIN_RADIUS_EARTH } from '../procedural';
 
+const EARTH_DENSITY_GCC = 5.51;
 const EARTH_RADIUS_KM = 6371;
 const EARTH_MASS_KG = 5.972e24;
 const G = 6.674e-11; // m³ kg⁻¹ s⁻²
@@ -21,6 +23,7 @@ export function gravityFact(pl_bmasse: number | null, pl_rade: number | null, pl
   if (g == null) return null;
   // Skip for likely-gaseous planets; "surface gravity" means little there.
   if (pl_dens != null && pl_dens < 1.5) return null;
+  if (isGiantBySize(pl_rade, pl_bmasse, pl_dens)) return null;
   const earthMultiple = g / 9.81;
   if (mode === 'imperial') {
     const weightOnPlanet = (earthMultiple * 154).toFixed(0);
@@ -38,38 +41,64 @@ export function gravityFact(pl_bmasse: number | null, pl_rade: number | null, pl
   };
 }
 
-export function compositionFact(pl_dens: number | null): DerivedFact | null {
+// Giant by size or mass, whatever the density: the same rules classifyBody
+// (procedural.ts) and api/scene.py apply first. Giants near the deuterium-
+// burning limit are compressed to rock-like densities (mu2 Sco b: 13.5 g/cc
+// at 12 Earth radii), so density alone would call them rocky.
+function isGiantBySize(pl_rade: number | null, pl_bmasse: number | null, pl_dens: number | null): boolean {
+  if (pl_rade != null) return pl_rade >= GIANT_MIN_RADIUS_EARTH;
+  return pl_dens == null && pl_bmasse != null && pl_bmasse >= GIANT_MIN_MASS_EARTH;
+}
+
+export function compositionFact(
+  pl_dens: number | null,
+  pl_rade: number | null = null,
+  pl_bmasse: number | null = null,
+): DerivedFact | null {
   if (pl_dens == null) return null;
-  const earthRatio = (pl_dens / 5.51).toFixed(2);
+  const earthRatio = (pl_dens / EARTH_DENSITY_GCC).toFixed(2);
+  const density = `Density ${earthRatio}× Earth's (Earth: ${EARTH_DENSITY_GCC} g/cc)`;
+  if (isGiantBySize(pl_rade, pl_bmasse, pl_dens) && pl_dens > 0.5) {
+    if (pl_dens >= 1.5) return {
+      label: 'Composition',
+      value: 'Massive, compressed gas giant',
+      explain: `${density}. Too large to be rocky: its own gravity squeezes the gas, so the most massive giants reach the density of rock.`,
+    };
+    return {
+      label: 'Composition',
+      value: 'Gas giant',
+      explain: `${density}: a thick gaseous envelope around a small core.`,
+    };
+  }
   if (pl_dens > 5.5) return {
     label: 'Composition',
     value: 'Iron-dominated rocky',
-    explain: `Density ${earthRatio}× Earth's (5.51 g/cc) — high enough to suggest an iron-rich interior.`,
+    explain: `${density}: high enough to suggest an iron-rich interior.`,
   };
   if (pl_dens > 3.5) return {
     label: 'Composition',
     value: 'Rocky with iron core',
-    explain: `Density ${earthRatio}× Earth's — consistent with an Earth-like silicate-and-iron composition.`,
+    explain: `${density}: consistent with an Earth-like silicate-and-iron composition.`,
   };
   if (pl_dens > 2) return {
     label: 'Composition',
     value: 'Rock & ice mix',
-    explain: `Density ${earthRatio}× Earth's — likely a silicate mantle wrapped in water/ice layers.`,
+    explain: `${density}: likely a silicate mantle wrapped in water/ice layers.`,
   };
   if (pl_dens > 1) return {
     label: 'Composition',
     value: 'Water/ice world',
-    explain: `Density ${earthRatio}× Earth's — low enough to imply substantial water content.`,
+    explain: `${density}: low enough to imply substantial water content.`,
   };
   if (pl_dens > 0.5) return {
     label: 'Composition',
     value: 'Gas/ice giant',
-    explain: `Density only ${earthRatio}× Earth's — a thick gaseous envelope around a small core.`,
+    explain: `${density}: a thick gaseous envelope around a small core.`,
   };
   return {
     label: 'Composition',
     value: 'Puffy gas giant',
-    explain: `Density just ${earthRatio}× Earth's — the atmosphere is heavily inflated, possibly heated and expanded by stellar irradiation.`,
+    explain: `${density}: the atmosphere is heavily inflated, possibly heated and expanded by stellar irradiation.`,
   };
 }
 
@@ -179,9 +208,14 @@ export function temperatureFact(pl_eqt: number | null, mode: UnitsMode): Derived
   };
 }
 
-export function atmosphericChemistryFact(pl_eqt: number | null, pl_dens: number | null): DerivedFact | null {
+export function atmosphericChemistryFact(
+  pl_eqt: number | null,
+  pl_dens: number | null,
+  pl_rade: number | null = null,
+  pl_bmasse: number | null = null,
+): DerivedFact | null {
   if (pl_eqt == null) return null;
-  const isGasGiant = pl_dens != null && pl_dens < 1.5;
+  const isGasGiant = (pl_dens != null && pl_dens < 1.5) || isGiantBySize(pl_rade, pl_bmasse, pl_dens);
 
   if (isGasGiant) {
     if (pl_eqt > 2200) return { label: 'Atmospheric chemistry', value: 'Rock-vapor regime', explain: 'Iron and silicates can vaporize at these temperatures. Atmosphere may exhibit detectable thermal emission.' };
@@ -213,11 +247,11 @@ export function collectFacts(planet: {
   st_mass: number | null;
 }, mode: UnitsMode): DerivedFact[] {
   return [
-    compositionFact(planet.pl_dens),
+    compositionFact(planet.pl_dens, planet.pl_rade, planet.pl_bmasse),
     solarSystemAnalogFact(planet.pl_rade, planet.pl_bmasse),
     gravityFact(planet.pl_bmasse, planet.pl_rade, planet.pl_dens, mode),
     temperatureFact(planet.pl_eqt, mode),
-    atmosphericChemistryFact(planet.pl_eqt, planet.pl_dens),
+    atmosphericChemistryFact(planet.pl_eqt, planet.pl_dens, planet.pl_rade, planet.pl_bmasse),
     sunlightFact(planet.pl_insol),
     yearLengthFact(planet.pl_orbper),
     tidalLockingFact(planet.pl_orbsmax, planet.st_mass),

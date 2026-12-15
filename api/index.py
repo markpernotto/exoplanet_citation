@@ -343,10 +343,17 @@ def stats() -> StatsResponse:
                     (SELECT COUNT(*) FROM discovery_changes) AS total_change_events,
                     (SELECT MIN(snapshot_date) FROM planets_snapshots) AS earliest,
                     (SELECT MAX(snapshot_date) FROM planets_snapshots) AS latest,
+                    -- Full scan of the latest snapshot (~1.3 s); this
+                    -- endpoint is edge-cached and refreshed in the background.
                     (SELECT COUNT(*) FROM archive_values) AS archive_values_total,
-                    (SELECT COUNT(*) FROM planet_measurements_resolved
-                     WHERE provenance = 'nasa_exoplanet_archive'
-                       AND status <> 'archive_unreviewed') AS archive_values_reviewed
+                    -- Reviews that still match the archive. Filtering on
+                    -- reviewed planets first keeps this to those rows.
+                    (SELECT COUNT(*) FROM archive_value_reviews rv
+                     JOIN archive_values a
+                       ON a.pl_name = rv.pl_name AND a.archive_field = rv.archive_field
+                      AND a.bibcode = rv.archive_bibcode AND a.value = rv.archive_value
+                     WHERE a.pl_name = ANY(ARRAY(SELECT pl_name FROM archive_value_reviews))
+                    ) AS archive_values_reviewed
                 """
             )
             head = cur.fetchone()
@@ -1530,9 +1537,13 @@ def planet_scene(pl_name: str) -> SceneResponse:
                 f"""
                 SELECT d.pl_name, NULL::text AS hostname, {_DERIVED_COLS}
                 FROM planet_measurements_resolved d
-                WHERE d.pl_name IN (
+                -- = ANY(ARRAY(...)), not IN (SELECT ...): a plain array
+                -- filter on pl_name is pushed down into the view, so only
+                -- this system's rows are read. IN (SELECT ...) is a join,
+                -- which made the view resolve every planet first (~1.8 s).
+                WHERE d.pl_name = ANY(ARRAY(
                     SELECT pl_name FROM planets_current WHERE hostname = %s
-                )
+                ))
                 ORDER BY d.pl_name, d.quantity
                 """,
                 (planet_row["hostname"],),

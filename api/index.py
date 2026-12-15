@@ -1048,16 +1048,17 @@ def planet_atmosphere(pl_name: str) -> PlanetAtmosphereResponse:
 
 @app.get(
     "/api/planets/{pl_name}/sy_snum_audit",
-    response_model=SySnumAudit,
+    response_model=SySnumAudit | None,
     tags=["planets"],
 )
-def planet_sy_snum_audit(pl_name: str) -> SySnumAudit:
+def planet_sy_snum_audit(pl_name: str) -> SySnumAudit | None:
     """NASA EA sy_snum disagreement note for this planet's host, if one is on file.
 
     Returns the cited rationale and bibcodes when the curated `sy_snum_audit`
     table contains a row for the host, so the planet card can surface a visible
-    "we differ from NASA EA because..." footnote. Responds 404 when there is no
-    audit row, which is the common case.
+    "we differ from NASA EA because..." footnote. Returns null when there is no
+    audit row, which is the common case: a 200, so the edge caches it (a 404
+    is never cached, and every planet page asks).
 
     The Atlas only overrides an authoritative source when it can cite the
     override; this endpoint is the visible-to-the-researcher receipt.
@@ -1076,12 +1077,7 @@ def planet_sy_snum_audit(pl_name: str) -> SySnumAudit:
             )
             row = cur.fetchone()
 
-    if row is None:
-        raise HTTPException(
-            status_code=404,
-            detail=f"No sy_snum audit row for the host of planet {pl_name!r}",
-        )
-    return SySnumAudit(**row)
+    return SySnumAudit(**row) if row else None
 
 
 @app.get(

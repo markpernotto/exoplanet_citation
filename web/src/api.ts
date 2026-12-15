@@ -516,7 +516,8 @@ export const api = {
   planetSatellites: (plName: string) =>
     get<Satellite[]>(`/api/planets/${encodeURIComponent(plName)}/satellites`),
   planetSySnumAudit: (plName: string) =>
-    get<SySnumAudit>(`/api/planets/${encodeURIComponent(plName)}/sy_snum_audit`),
+    // null when the host has no audit row (the common case).
+    get<SySnumAudit | null>(`/api/planets/${encodeURIComponent(plName)}/sy_snum_audit`),
   planetAtmosphere: (plName: string) =>
     get<PlanetAtmosphereResponse>(`/api/planets/${encodeURIComponent(plName)}/atmosphere`),
   planetPaper: (plName: string) =>

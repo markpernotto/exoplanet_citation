@@ -121,6 +121,10 @@ export default function App() {
             {' · '}<ReportIssueLink />
             {' · '}Data from <a href="https://exoplanetarchive.ipac.caltech.edu/">NASA Exoplanet Archive</a>
           </div>
+          <div className="footer-line">
+            Archive values are shown as the archive publishes them, cited to the paper it names,
+            unless labelled as checked against that paper. <Link to="/about">How we check</Link>
+          </div>
         </footer>
       </div>
     </>

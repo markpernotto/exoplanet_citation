@@ -5,6 +5,84 @@ entry names the system, what looks wrong, what we know so far, and the primary
 source(s) to check. Close an entry by recording the resolution (paper table,
 migration number) rather than deleting it.
 
+## Findings
+
+Durable lessons about the NASA Exoplanet Archive, learned while working the
+checks below. Each one names the evidence and where it was fixed.
+
+### F1. Archive values copied once go stale (2026-12-12, check #1)
+
+- The archive revises its default parameter set continuously, and the
+  per-parameter reference moves with it. A one-time copy silently drifts.
+- Evidence: migrations 086, 087 and 127 copied ~5,500 values (obliquity,
+  stellar rotation, v sin i, orbital inclination) on or after 2026-05-29. By
+  2026-12-12, about 280 had drifted: 104 now cite a different paper (about
+  40 of them the same paper moving from arXiv to journal), 174 were new, 3
+  had become upper limits, 4 belonged to planets no longer in the archive,
+  and 1 had a revised value from the same paper. The case that exposed it:
+  eps Ind A b's stellar rotation went from -35.732 d (Feng et al. 2019) to
+  18.33 d (Sanghi et al. 2026).
+- Second lesson from the same audit: the archive's reflink hrefs are
+  URL-encoded, so A&A bibcodes arrive as `A%26A`. 137 copied rows stored
+  them that way, and the web app's encoding turned them into broken ADS
+  links. Decode `%26` before storing a bibcode.
+- Rule going forward: never copy archive values; read them from the latest
+  snapshot. Fixed first by migration 130 and a nightly refresh, then for
+  good by migration 132 (the `archive_values` view).
+
+### F2. `pl_eqt` holds effective temperatures for self-luminous planets (2026-12-12, check #5)
+
+- The archive has no planet effective-temperature column. For young,
+  self-luminous planets (almost all directly imaged) it stores the
+  temperature fitted to the planet's own emission in `pl_eqt`, the
+  equilibrium-temperature field, which is meant to be heating by starlight.
+- Evidence: 68 planets in the 2026-12-12 snapshot. 58 have `pl_eqt` more
+  than 3× the hottest temperature starlight could give them (zero albedo, at
+  periastron: T_star × sqrt(R_star / 2a(1-e)), or 278.6 K × L^(1/4) /
+  sqrt(a(1-e)) from luminosity): 56 imaged, plus eps Ind A b and bet Pic c,
+  both since characterized from their own emission. 10 more imaged planets
+  lack the stellar data for the test, but starlight would need hosts of
+  1.8 L_sun to 22 million L_sun, around hosts the archive lists as brown
+  dwarfs, a white dwarf, M dwarfs or B stars. Ratios run from 3.5× (bet Pic c) to about 1,000× (USco1556 b: 2,240 K where
+  starlight gives about 2 K). Every other planet with a usable test sits at
+  2.5× or below (1.84× among those whose orbit size came from Kepler's
+  third law), so the gap is clean.
+- The cited reference is not always the measurement. 51 Eri b's 807 ± 45 K
+  cites Elliott et al. 2024 (PASA 41, 43), whose introduction quotes it from
+  Brown-Sevilla et al. 2023 (petitRADTRANS fit to VLT/SPHERE spectra).
+- Rule going forward: treat `pl_eqt` as an equilibrium temperature only
+  after this test; values that fail it are effective temperatures, kept
+  under that name with their citation.
+
+### F3. The archive turns published ranges into midpoints (2026-12-14, check #5 part 2)
+
+- When a paper gives a temperature range, the archive can store its midpoint
+  as value ± half-width, a number that appears nowhere in the cited paper.
+- Evidence: the citation audit of the 59 archive effective temperatures
+  (47 papers, each verdict backed by a verbatim quote). 8 values are
+  midpoints: bet Pic b (paper 1575 to 1650 K, archive 1612 K), GU Psc b
+  (1000 to 1100, archive 1050 ± 50), ROXs 42 B b (1950 to 2000, archive
+  1975 ± 25), 2M0437 b (1400 to 1500, archive 1450 ± 50), HIP 79098 AB b
+  (2300 to 2600, archive 2450 ± 150), CWISEP 1935 b (360 to 420, archive
+  390 ± 30), AF Lep b (best fits 1300 to 1500, adopted 1000 to 1700; archive
+  1400 ± 300 matches neither) and WISPIT 2 c (1500 to 2600 across two model
+  families, archive 2050 ± 550; the authors reject the hot family and prefer
+  1754 ± 16 K).
+- Related lessons from the same audit:
+  - The cited paper is not always the measurement. GQ Lup b's value comes
+    from Seifahrt et al. 2007. 2MASS J2250+2325 b's 1600 K was never
+    measured: the cited paper assumed it from a general spectral-type to
+    temperature table (Faherty et al. 2016, Table 19).
+  - Method varies widely behind one column: spectral fits, retrievals,
+    evolutionary models plus an assumed age, spectral-type conversions.
+  - When a paper gives several fits, the archive sometimes takes one the
+    authors call poor (HR 8799 b and c, Exo-REM).
+  - Uncertainties sometimes differ from the paper (GSC 06214-00210 b, BD+60
+    1417 b, HR 2562 B).
+- Rule going forward: an archive value is checked against the text of its
+  cited paper before we treat it as a measurement. A range is shown as the
+  range, and a value the paper did not produce is not shown.
+
 ## Open
 
 ### 1. eps Ind A: negative stellar rotation period (found 2026-11-25)
@@ -48,6 +126,8 @@ migration number) rather than deleting it.
   archive-provenance rows for the five quantities from the current snapshot
   and decodes the bibcodes; `etl/refresh_archive_promotes.py` repeats this
   nightly after the load (new step in `nightly.yml`). Curated rows untouched.
+  Superseded by migration 132: archive values are now read from the latest
+  snapshot through a view, and `etl/report_archive_values.py` only reports.
 - **Follow-up (literature, not archive):** WASP-156 b projected obliquity
   moves 105.7° (Bourrier et al. 2023) → -8° (2026MNRAS.551ag996L) with the
   refresh. Polar vs aligned; check both primary sources.
@@ -125,6 +205,41 @@ migration number) rather than deleting it.
   paper actually reports.
 - **Renderer impact:** none now (a curated Teff takes precedence for color),
   but 807 K is what the stat card shows as "equilibrium temperature".
+- **Found 2026-12-12:** not a one-off. The 807 K is 51 Eri b's effective
+  temperature (Brown-Sevilla et al. 2023, quoted by Elliott et al. 2024), and
+  67 other self-luminous planets have the same mix-up. See finding F2.
+  Migration 131 lists all 68. ZTF J1230-2655 b (4.4×, no reference for its
+  `pl_eqt`) is left out until its discovery paper (2025MNRAS.537.2112P) is
+  checked; the nightly log flags it meanwhile.
+- **Plan (part 1, labels):** a reviewed-list table of planets whose `pl_eqt`
+  is an effective temperature; the nightly refresh copies those values into
+  `effective_temperature` with their citation (curated rows win); the API
+  stops reporting them as equilibrium temperature. New candidates are only
+  flagged in the nightly log and join the list by migration after review
+  (decided 2026-12-12: no automatic reclassification).
+- **Applied 2026-12-14:** migration 131 (68 listed: 58 starlight test,
+  10 required luminosity; 59 archive effective temperatures added, 9
+  planets keep their curated value). The refresh module's dry run then
+  reported no changes and one candidate, ZTF J1230-2655 b, as expected.
+- **Plan (part 2, citations, before release):** find which of the 56 cited
+  papers only quote the value, and chase each to its primary source.
+- **Part 2 audit done 2026-12-14:** 47 papers, 59 values, each verdict
+  backed by a quote. 41 fine, 8 midpoints of a published range (finding F3),
+  GQ Lup b quoted from Seifahrt et al. 2007, 2MASS J2250+2325 b never
+  measured (assumed input), 8 not yet checkable (Michel & Mugrauer 2024's
+  online Table 4 for 7 planets; MWC 758 c's methods). Patching these into
+  the copy would have needed another exception, so the process was fixed
+  first: migration 132 separates the archive (a view), our reviews (a
+  table) and curated values, and one view decides what is shown. The
+  review data follows in its own migration once the open items are settled
+  (HR 8799 b/c model choice included).
+- **Separate, not part of this fix:** 15 transit planets have `pl_eqt` at
+  1.5-2.5× the starlight limit, most with no reference (likely computed by
+  the archive). The composite table may mix stellar radius, orbit and
+  temperature from different papers. HR 5183 b (2.1×) is explained by its
+  e = 0.84 orbit.
+- **Also found:** the planet page's "Equilibrium temperature" row shows no
+  citation for any planet; the `pl_eqt` reference never reaches the API.
 
 ### 6. Browser and API body classifiers disagree (found 2026-11-25)
 

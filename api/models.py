@@ -116,6 +116,9 @@ class PlanetSummary(BaseModel):
     pl_rade: float | None
     pl_bmasse: float | None
     pl_eqt: float | None
+    # True when the archive's pl_eqt is a self-luminous planet's effective
+    # temperature (archive_field_reclassifications); pl_eqt is then None.
+    pl_eqt_reclassified: bool = False
     sy_dist: float | None
     disc_paper_citations: int | None
     has_measured_geometry: bool | None
@@ -141,6 +144,7 @@ class PlanetDetail(BaseModel):
     pl_bmasse: float | None
     pl_dens: float | None
     pl_eqt: float | None
+    pl_eqt_reclassified: bool = False
     pl_insol: float | None
     st_teff: float | None
     st_rad: float | None
@@ -240,6 +244,10 @@ class StatsResponse(BaseModel):
     total_change_events: int
     earliest_snapshot: date | None
     latest_snapshot: date | None
+    # Archive values served as measurements (archive_values view), and how
+    # many of them have been checked against their cited paper.
+    archive_values_total: int
+    archive_values_reviewed: int
     discoveries_by_year: dict[int, int]
     discoveries_by_method: dict[str, int]
 
@@ -453,6 +461,22 @@ class DerivedMeasurementRow(BaseModel):
     bibcode: str | None
     curator_note: str | None
     provenance: str  # 'curated' | 'nasa_exoplanet_archive'
+    # A published range instead of a single value (value is then None).
+    value_min: float | None = None
+    value_max: float | None = None
+    # Review layer (migration 132, planet_measurements_resolved):
+    # 'curated' | 'archive_unreviewed' | 'archive_checked' | 'archive_quoted'
+    # | 'archive_unresolved' | 'archive_withheld'
+    status: str = "curated"
+    # The one row per planet and quantity the site displays. Withheld archive
+    # values come back with shown = False and their reason.
+    shown: bool = True
+    archive_field: str | None = None
+    verdict: str | None = None
+    primary_bibcode: str | None = None  # the original source, for 'archive_quoted'
+    review_evidence: str | None = None
+    review_note: str | None = None
+    reviewed_on: date | None = None
 
 
 class DerivedMeasurementsResponse(BaseModel):

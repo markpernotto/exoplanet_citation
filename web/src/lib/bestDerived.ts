@@ -1,43 +1,67 @@
-// Picking one value per planet + quantity from planet_derived_measurements.
-// Shared by the 3D scene and the planet page so both show the same value.
+// The one displayed value per planet + quantity. Shared by the 3D scene and
+// the planet page so both show the same value.
+//
+// The choice is made in the database (planet_measurements_resolved, migration
+// 132): curated beats archive, withheld archive values are never shown, and
+// within a source the bibcode that sorts last wins. The API marks that row
+// `shown`; this only looks it up.
 import type { DerivedMeasurementRow } from '../api';
+import type { EffectiveTemp } from '../procedural';
 
+/** The displayed row, whether a single value or a published range. */
+export function shownDerived(
+  derived: DerivedMeasurementRow[], plName: string, quantity: string,
+): DerivedMeasurementRow | undefined {
+  return derived.find((d) => d.shown && d.pl_name === plName && d.quantity === quantity);
+}
+
+/** The displayed row when it is a single value. Callers that only handle a
+ *  value get nothing for a range, rather than a number the paper never gave. */
 export function bestDerived(
   derived: DerivedMeasurementRow[], plName: string, quantity: string,
 ): DerivedMeasurementRow | undefined {
-  // Selection priority:
-  //   1. provenance = 'curated' beats everything else (curated deep dives win
-  //      over catalog bulk-promotes for the same planet+quantity).
-  //   2. Within the same provenance class, prefer the bibcode that sorts
-  //      lexicographically LAST. NASA EA bibcodes start with the publication
-  //      year (e.g. 2021PNAS..., 2014Natur...), so this picks the most recent
-  //      paper. More importantly it gives a stable, deterministic choice
-  //      independent of DB row order / array order: without a tie-breaker,
-  //      two same-provenance rows would resolve to whichever came first in
-  //      the scene payload, which is undefined.
-  let best: DerivedMeasurementRow | undefined;
-  for (const d of derived) {
-    if (d.pl_name !== plName || d.value == null || d.quantity !== quantity) continue;
-    if (!best) { best = d; continue; }
-    const dCurated = d.provenance === 'curated';
-    const bestCurated = best.provenance === 'curated';
-    if (dCurated && !bestCurated) { best = d; continue; }
-    if (!dCurated && bestCurated) continue;
-    // Same provenance class: most-recent bibcode wins (stable tie-breaker).
-    if ((d.bibcode ?? '') > (best.bibcode ?? '')) best = d;
+  const row = shownDerived(derived, plName, quantity);
+  return row?.value != null ? row : undefined;
+}
+
+/** Review label for a displayed row, or null when there is nothing to say.
+ *  Only reviewed archive values are labelled; unlabelled archive values are
+ *  as the archive publishes them (stated once per page). */
+export function reviewLabel(row: Pick<DerivedMeasurementRow, 'status' | 'model' | 'primary_bibcode'>): string | null {
+  switch (row.status) {
+    case 'archive_checked':
+      return row.model ? `Checked against the paper (${row.model})` : 'Checked against the paper';
+    case 'archive_quoted':
+      return row.primary_bibcode
+        ? `Quoted from ${row.primary_bibcode}; not yet checked against it`
+        : 'Quoted from an earlier paper; not yet checked against it';
+    default:
+      return null;
   }
-  return best;
+}
+
+/** Why an archive value is not shown, for a withheld row. */
+export function withheldNote(row: Pick<DerivedMeasurementRow, 'value' | 'unit' | 'verdict' | 'review_note'>): string {
+  const listed = row.value != null ? `The NASA Exoplanet Archive lists ${row.value}${row.unit ? ` ${row.unit}` : ''}` : 'The NASA Exoplanet Archive lists a value';
+  const why = row.review_note
+    ?? (row.verdict === 'not_measured'
+      ? 'it was assumed by its cited paper, not measured'
+      : 'that number does not appear in its cited paper');
+  return `${listed}, not shown: ${why}.`;
 }
 
 // Measured effective temperature (K) of a self-luminous planet (young,
 // directly imaged giants), when curated. Used for color in place of the
 // equilibrium temperature, which ignores the planet's own heat.
+// A published range comes back as its two ends, never a midpoint.
 export function focalEffectiveTeff(
   derived: DerivedMeasurementRow[], plName: string,
-): number | null {
-  const row = bestDerived(derived, plName, 'effective_temperature');
-  if (!row || row.value == null || row.unit !== 'K') return null;
-  return row.value;
+): EffectiveTemp | null {
+  const row = shownDerived(derived, plName, 'effective_temperature');
+  if (!row || row.unit !== 'K') return null;
+  if (row.value != null) return { lo: row.value, hi: row.value };
+  if (row.value_min != null && row.value_max != null) return { lo: row.value_min, hi: row.value_max };
+  return null;
 }
 
 // Curated reflective albedo for the focal planet. Modulates the planet body's

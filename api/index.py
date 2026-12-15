@@ -342,7 +342,11 @@ def stats() -> StatsResponse:
                     (SELECT COUNT(DISTINCT snapshot_date) FROM planets_snapshots) AS total_snapshots,
                     (SELECT COUNT(*) FROM discovery_changes) AS total_change_events,
                     (SELECT MIN(snapshot_date) FROM planets_snapshots) AS earliest,
-                    (SELECT MAX(snapshot_date) FROM planets_snapshots) AS latest
+                    (SELECT MAX(snapshot_date) FROM planets_snapshots) AS latest,
+                    (SELECT COUNT(*) FROM archive_values) AS archive_values_total,
+                    (SELECT COUNT(*) FROM planet_measurements_resolved
+                     WHERE provenance = 'nasa_exoplanet_archive'
+                       AND status <> 'archive_unreviewed') AS archive_values_reviewed
                 """
             )
             head = cur.fetchone()
@@ -366,6 +370,8 @@ def stats() -> StatsResponse:
         total_change_events=head["total_change_events"],
         earliest_snapshot=head["earliest"],
         latest_snapshot=head["latest"],
+        archive_values_total=head["archive_values_total"],
+        archive_values_reviewed=head["archive_values_reviewed"],
         discoveries_by_year=by_year,
         discoveries_by_method=by_method,
     )
@@ -454,9 +460,29 @@ def discoveries_by_month(
 
 # ---------- Planets ----------
 
-_PLANET_SUMMARY_COLS = """
+# The archive stores self-luminous planets' fitted effective temperatures in
+# pl_eqt (finding F2, docs/data_quality_checks.md). For planets on the reviewed
+# list in archive_field_reclassifications, pl_eqt is reported as NULL and the
+# value is served as effective_temperature through planet_derived_measurements.
+# Both column lists below select FROM planets_snapshots without an alias.
+_PL_EQT_RECLASSIFIED = """EXISTS (
+        SELECT 1 FROM archive_field_reclassifications r
+        WHERE r.pl_name = planets_snapshots.pl_name AND r.archive_field = 'pl_eqt')"""
+_PL_EQT_COLS = f"""
+    CASE WHEN {_PL_EQT_RECLASSIFIED} THEN NULL ELSE pl_eqt END AS pl_eqt,
+    {_PL_EQT_RECLASSIFIED} AS pl_eqt_reclassified"""
+
+# Columns of planet_measurements_resolved (migration 132), aliased d: every
+# derived measurement, curated or archive, with its review status. `shown`
+# marks the one row per planet and quantity the site displays.
+_DERIVED_COLS = """d.quantity, d.value, d.unc_hi, d.unc_lo, d.value_min, d.value_max,
+                       d.unit, d.model, d.bibcode, d.curator_note, d.provenance,
+                       d.status, d.shown, d.archive_field, d.verdict, d.primary_bibcode,
+                       d.review_evidence, d.review_note, d.reviewed_on"""
+
+_PLANET_SUMMARY_COLS = f"""
     pl_name, hostname, sy_pnum, sy_snum, discoverymethod, disc_year, disc_facility,
-    pl_orbper, pl_orbsmax, pl_orbeccen, pl_rade, pl_bmasse, pl_eqt, sy_dist,
+    pl_orbper, pl_orbsmax, pl_orbeccen, pl_rade, pl_bmasse, {_PL_EQT_COLS}, sy_dist,
     (raw_row->>'cb_flag')::int AS cb_flag,
     gaia_dr3_id,
     (SELECT citation_count FROM discovery_papers
@@ -465,13 +491,13 @@ _PLANET_SUMMARY_COLS = """
     EXISTS (SELECT 1 FROM system_orbital_geometry g WHERE g.hostname = planets_snapshots.hostname) AS has_measured_geometry
 """
 
-_PLANET_DETAIL_COLS = """
+_PLANET_DETAIL_COLS = f"""
     pl_name, hostname, sy_snum, sy_pnum,
     (raw_row->>'cb_flag')::int AS cb_flag,
     discoverymethod, disc_year, disc_facility, disc_telescope, disc_instrument, disc_refname,
     pl_orbper, pl_orbsmax, pl_orbeccen,
     NULLIF(raw_row->>'pl_orblper','')::double precision AS pl_orblper,
-    pl_rade, pl_bmasse, pl_dens, pl_eqt, pl_insol,
+    pl_rade, pl_bmasse, pl_dens, {_PL_EQT_COLS}, pl_insol,
     st_teff, st_rad, st_mass, st_lum, st_spectype, st_dist,
     sy_dist, ra, dec, gaia_dr3_id,
     snapshot_date, source_url, source_retrieved_at
@@ -718,7 +744,7 @@ def derived_measurements(
         ),
     ),
 ) -> DerivedMeasurementsResponse:
-    """Literature-derived scalar properties (planet_derived_measurements).
+    """Literature-derived scalar properties (planet_measurements_resolved).
 
     Interior composition, elemental abundances, and metal budgets, each with its
     asymmetric uncertainty, the modelling assumption, and the source paper. The
@@ -739,9 +765,8 @@ def derived_measurements(
         with conn.cursor(row_factory=dict_row) as cur:
             cur.execute(
                 f"""
-                SELECT d.pl_name, p.hostname, d.quantity, d.value, d.unc_hi, d.unc_lo,
-                       d.unit, d.model, d.bibcode, d.curator_note, d.provenance
-                FROM planet_derived_measurements d
+                SELECT d.pl_name, p.hostname, {_DERIVED_COLS}
+                FROM planet_measurements_resolved d
                 LEFT JOIN planets_current p ON p.pl_name = d.pl_name
                 {where}
                 ORDER BY p.hostname NULLS LAST, d.pl_name, d.quantity
@@ -1502,14 +1527,13 @@ def planet_scene(pl_name: str) -> SceneResponse:
             # scene). Sibling enrichment in SceneContents reads from the
             # same array by filtering on pl_name.
             cur.execute(
-                """
-                SELECT pl_name, NULL::text AS hostname, quantity, value, unc_hi, unc_lo,
-                       unit, model, bibcode, curator_note, provenance
-                FROM planet_derived_measurements
-                WHERE pl_name IN (
+                f"""
+                SELECT d.pl_name, NULL::text AS hostname, {_DERIVED_COLS}
+                FROM planet_measurements_resolved d
+                WHERE d.pl_name IN (
                     SELECT pl_name FROM planets_current WHERE hostname = %s
                 )
-                ORDER BY pl_name, quantity
+                ORDER BY d.pl_name, d.quantity
                 """,
                 (planet_row["hostname"],),
             )

@@ -5,9 +5,9 @@ import ChangeSource from '../components/ChangeSource';
 import GalaxyMap from '../components/GalaxyMap';
 import LoadingBar from '../components/LoadingBar';
 import PlanetCard from '../components/PlanetCard';
-import { atmosphereTintFromMolecules, focalAlbedo, focalEffectiveTeff } from '../lib/bestDerived';
+import { atmosphereTintFromMolecules, focalAlbedo, focalEffectiveTeff, reviewLabel, shownDerived, withheldNote } from '../lib/bestDerived';
 import { collectFacts } from '../lib/derived';
-import { formatMass, formatRadius, formatTemperature, humanizeHours, useUnitsMode, type Formatted, type UnitsMode } from '../lib/units';
+import { formatMass, formatRadius, formatTemperature, formatTemperatureRange, humanizeHours, useUnitsMode, type Formatted, type UnitsMode } from '../lib/units';
 import { plainText } from '../lib/html';
 import { fmtMeasure, isCompositionQuantity, quantityLabel } from '../lib/composition';
 
@@ -106,6 +106,12 @@ export default function PlanetDetail() {
 
   if (!planet) return <LoadingBar loading={true} />;
 
+  // Self-luminous planets: the measured effective temperature (curated deep
+  // dive, else the archive's pl_eqt reclassified by migration 131), cited.
+  const teffRow = derived ? shownDerived(derived, planet.pl_name, 'effective_temperature') : undefined;
+  const teffWithheld = derived?.find((d) =>
+    d.pl_name === planet.pl_name && d.quantity === 'effective_temperature' && d.status === 'archive_withheld');
+
   return (
     <>
       <p style={{ margin: '0 0 1rem' }}>
@@ -170,7 +176,46 @@ export default function PlanetDetail() {
                 {fmtRowDisplay('Radius', formatRadius(planet.pl_rade, unitsMode), 3)}
                 {fmtRowDisplay('Mass', formatMass(planet.pl_bmasse, unitsMode), 4)}
                 {fmtRow('Density', planet.pl_dens, 'g/cc', '', 5)}
-                {fmtRowDisplay('Equilibrium temperature', formatTemperature(planet.pl_eqt, unitsMode), 6)}
+                {planet.pl_eqt_reclassified ? (
+                  <>
+                    <dt>Equilibrium temperature</dt>
+                    <dd style={{ fontSize: '0.85rem', color: 'var(--fg-muted)' }}>
+                      Not given: the archive's value here is the planet's own
+                      effective temperature (it glows with its own heat)
+                    </dd>
+                  </>
+                ) : fmtRowDisplay('Equilibrium temperature', formatTemperature(planet.pl_eqt, unitsMode), 6)}
+                {teffRow?.bibcode && fmtRowDisplay(
+                  'Effective temperature',
+                  teffRow.value != null
+                    ? formatTemperature(teffRow.value, unitsMode)
+                    : formatTemperatureRange(teffRow.value_min, teffRow.value_max, unitsMode),
+                  6, 0,
+                  {
+                    bibcode: teffRow.bibcode,
+                    note: teffRow.curator_note,
+                    review: [reviewLabel(teffRow), teffWithheld && withheldNote(teffWithheld)].filter(Boolean).join(' ') || null,
+                  },
+                )}
+                {!teffRow && teffWithheld?.bibcode && (
+                  // The archive's value was checked and is not a measurement
+                  // from its cited paper; say so rather than show it.
+                  <>
+                    <dt>Effective temperature</dt>
+                    <dd style={{ fontSize: '0.85rem', color: 'var(--fg-muted)' }}>
+                      Unknown. {withheldNote(teffWithheld)}
+                      <a
+                        href={`https://ui.adsabs.harvard.edu/abs/${encodeURIComponent(teffWithheld.bibcode)}/abstract`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        title={teffWithheld.review_evidence ?? teffWithheld.bibcode}
+                        style={{ marginLeft: '0.4rem', fontSize: '0.75rem' }}
+                      >
+                        ADS
+                      </a>
+                    </dd>
+                  </>
+                )}
                 {fmtRow('Insolation flux', planet.pl_insol, '× Earth', '', 7)}
                 {planet.gaia_dr3_id && (
                   <>
@@ -1278,6 +1323,7 @@ function fmtRowDisplay(
   formatted: Formatted | null,
   rowIndex: number,
   sectionDelay = 0,
+  source: { bibcode: string; note?: string | null; review?: string | null } | null = null,
 ) {
   if (formatted == null) return null;
   const charCount = [formatted.value, formatted.unit, formatted.secondary].filter(Boolean).join(' ').length;
@@ -1293,6 +1339,20 @@ function fmtRowDisplay(
           {formatted.unit && <span style={{ color: 'var(--fg-muted)' }}> {formatted.unit}</span>}
           {formatted.secondary && <span style={{ color: 'var(--fg-muted)', fontSize: '0.85rem' }}> {formatted.secondary}</span>}
         </span>
+        {source && (
+          <a
+            href={`https://ui.adsabs.harvard.edu/abs/${encodeURIComponent(source.bibcode)}/abstract`}
+            target="_blank"
+            rel="noopener noreferrer"
+            title={source.note ? `${source.bibcode}: ${source.note}` : source.bibcode}
+            style={{ marginLeft: '0.4rem', fontSize: '0.75rem' }}
+          >
+            ADS
+          </a>
+        )}
+        {source?.review && (
+          <div style={{ fontSize: '0.75rem', color: 'var(--fg-muted)' }}>{source.review}</div>
+        )}
       </dd>
     </>
   );

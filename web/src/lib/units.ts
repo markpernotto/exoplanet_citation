@@ -89,6 +89,14 @@ export function formatTemperature(kelvin: number | null, mode: UnitsMode): Forma
   return { value: String(Math.round(kelvin)), unit: 'K', secondary };
 }
 
+// A published range, shown as its two ends, e.g. "1575 to 1650 K".
+export function formatTemperatureRange(lo: number | null, hi: number | null, mode: UnitsMode): Formatted | null {
+  if (lo == null || hi == null || !Number.isFinite(lo) || !Number.isFinite(hi)) return null;
+  const conv = (k: number) => mode === 'imperial' ? Math.round((k - 273.15) * 9 / 5 + 32) : Math.round(k - 273.15);
+  const secondary = `(${conv(lo)} to ${conv(hi)} ${mode === 'imperial' ? '°F' : '°C'})`;
+  return { value: `${Math.round(lo)} to ${Math.round(hi)}`, unit: 'K', secondary };
+}
+
 // Picks the most readable unit for a duration given in hours. Caller renders
 // `{value} {unit}`. Abbreviated units (h / d / yr / kyr / Myr) sidestep
 // English plural rules so a duration of exactly 1 doesn't read "1.0 hours";

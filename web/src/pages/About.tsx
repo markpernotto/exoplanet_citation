@@ -1,7 +1,15 @@
+import { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
+import { api } from '../api';
 
 export default function About() {
   const location = useLocation();
+  const [reviewed, setReviewed] = useState<{ done: number; total: number } | null>(null);
+  useEffect(() => {
+    api.stats()
+      .then((s) => setReviewed({ done: s.archive_values_reviewed, total: s.archive_values_total }))
+      .catch(() => {});
+  }, []);
   const themeParam = new URLSearchParams(location.search).get('theme');
   const themeQuery = themeParam ? `?theme=${themeParam}` : '';
 
@@ -108,6 +116,20 @@ export default function About() {
           interstellar dust is reduced about 10× from its measured midplane
           value so the bulge is not hidden, and the spiral arms are a
           generic four-arm pattern rather than measured arm positions.
+        </p>
+        <p style={{ margin: '1rem 0 0', lineHeight: 1.65, fontSize: '0.95rem' }}>
+          Values from the NASA Exoplanet Archive are read from its latest
+          snapshot each night and shown as the archive publishes them, cited
+          to the paper it names. We are checking them against the text of
+          those papers. A value we have checked carries a label saying so,
+          with how the paper obtained it; a value the cited paper does not
+          contain (for example, the midpoint of a published range) is not
+          shown, and the reason is given in its place.
+          {reviewed && (
+            <> So far {reviewed.done.toLocaleString()} of the{' '}
+              {reviewed.total.toLocaleString()} archive values in our
+              measurement tables have been checked.</>
+          )}
         </p>
         <p style={{ margin: '1rem 0 0.4rem', lineHeight: 1.65, fontSize: '0.95rem' }}>
           Two data-quality observations from the v0.1 release worth noting

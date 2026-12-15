@@ -70,6 +70,11 @@ writing SQL.
 - After it is applied, update the dated table in the playbook's
   "Deep-dive log" (date, systems, migration numbers, what was added) and the
   deep-dive ledger memory. Keep both current every dive.
+- If the dive exposed a pattern in how the archive stores data (seen across
+  planets, not a one-off error), propose a numbered entry for the "Findings"
+  section of `docs/data_quality_checks.md` (F1, F2, ...): evidence with
+  counts and examples, plus a rule going forward. Extend an existing entry
+  instead of duplicating it.
 
 ## Things to watch
 

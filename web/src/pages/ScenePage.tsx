@@ -7,8 +7,8 @@ import { createXRStore, useXR, XR, XROrigin } from '@react-three/xr';
 import * as THREE from 'three';
 import { api, type BinaryCompanion, type DerivedMeasurementRow, type DiscoveryPaper, type OrbitalGeometryRecord, type PlanetDetail, type SceneResponse } from '../api';
 import LoadingBar from '../components/LoadingBar';
-import { atmosphereTintFromMolecules, bestDerived, focalAlbedo, focalEffectiveTeff } from '../lib/bestDerived';
-import { computedEquilibriumTemp, estimateStarRadiusRsun, estimateStarTeff, planetVisual, shiftTowardRed, spectralTypeToColor, tintStarHex } from '../procedural';
+import { atmosphereTintFromMolecules, bestDerived, focalAlbedo, focalEffectiveTeff, reviewLabel } from '../lib/bestDerived';
+import { type EffectiveTemp, computedEquilibriumTemp, estimateStarRadiusRsun, estimateStarTeff, planetVisual, shiftTowardRed, spectralTypeToColor, tintStarHex } from '../procedural';
 import { humanizeHours } from '../lib/units';
 
 // Single module-level XR store. Persists across viewMode toggles even when
@@ -562,6 +562,7 @@ type Obliquity = {
   bibcode: string | null;
   note: string | null;
   provenance: string; // 'curated' | 'nasa_exoplanet_archive'
+  review: string | null; // reviewLabel(): set only for reviewed archive values
 };
 
 // Best derived row for a quantity on the focal planet, preferring a curated
@@ -580,6 +581,7 @@ function focalObliquity(
     bibcode: pick.bibcode,
     note: pick.curator_note,
     provenance: pick.provenance,
+    review: reviewLabel(pick),
   };
 }
 
@@ -875,7 +877,7 @@ type FocalDebrisDiskBelt = {
   tiltKind: DiskTiltKind;
   // Sky inclination of the reference orbit used for the lower bound, with
   // its citation, so the panel can show both inputs.
-  orbitReference: { plName: string; deg: number; bibcode: string | null } | null;
+  orbitReference: { plName: string; deg: number; bibcode: string | null; review: string | null } | null;
   mutualInclinationBibcode: string | null;
 };
 
@@ -939,7 +941,7 @@ function resolveDiskTilt(
   return {
     renderTiltDeg: Math.abs(belt.inclinationDeg - folded),
     tiltKind: 'lower_bound',
-    orbitReference: { plName: ref.p.pl_name, deg: iOrb, bibcode: ref.row!.bibcode },
+    orbitReference: { plName: ref.p.pl_name, deg: iOrb, bibcode: ref.row!.bibcode, review: reviewLabel(ref.row!) },
     mutualInclinationBibcode: null,
   };
 }
@@ -1286,6 +1288,7 @@ function InfoPanel({
           </p>
           <p style={{ margin: '0 0 0.4rem', fontSize: '0.72rem', color: 'var(--fg-muted)' }}>
             Source: {provenanceLabel(obliquity.provenance)}
+            {obliquity.review && <><br />{obliquity.review}</>}
           </p>
           {obliquity.provenance === 'curated' && obliquity.note && (
             <p style={{ margin: '0 0 0.4rem', fontSize: '0.72rem', color: 'var(--fg-muted)', lineHeight: 1.5 }}>
@@ -1334,6 +1337,7 @@ function InfoPanel({
           )}
           <p style={{ margin: '0 0 0.4rem', fontSize: '0.72rem', color: 'var(--fg-muted)' }}>
             Source: {provenanceLabel((rotp ?? vsini)!.provenance)}
+            {[rotp, vsini].map((r) => r && reviewLabel(r)).filter(Boolean).map((l) => <span key={l!}><br />{l}</span>)}
           </p>
           <div style={{ display: 'flex', gap: '0.6rem', fontSize: '0.74rem' }}>
             {rotp?.bibcode && (
@@ -1695,6 +1699,9 @@ function InfoPanel({
                               style={{ fontSize: '0.72rem' }}
                             >ADS →</a>
                           </>
+                        )}
+                        {belt.orbitReference.review && (
+                          <div style={{ fontSize: '0.72rem', color: 'var(--fg-muted)' }}>{belt.orbitReference.review}</div>
                         )}
                       </dd>
                     </>
@@ -4079,8 +4086,10 @@ function SceneContents({
             <PlanetBody
               position={[0, 0, 0]}
               radius={focalPlanetRadius}
-              pl_eqt={planet.pl_eqt ?? computedEquilibriumTemp(planet.st_teff, planet.st_rad, planet.pl_orbsmax)}
-              eqtIsComputed={planet.pl_eqt == null}
+              // No starlight-computed temperature for a reclassified,
+              // self-luminous planet (finding F2): unknown stays unknown.
+              pl_eqt={planet.pl_eqt ?? (planet.pl_eqt_reclassified ? null : computedEquilibriumTemp(planet.st_teff, planet.st_rad, planet.pl_orbsmax))}
+              eqtIsComputed={planet.pl_eqt == null && !planet.pl_eqt_reclassified}
               pl_dens={planet.pl_dens}
               pl_rade={planet.pl_rade}
               pl_bmasse={planet.pl_bmasse}
@@ -4172,8 +4181,8 @@ function SceneContents({
               <PlanetBody
                 position={[0, 0, 0]}
                 radius={siblingRadius}
-                pl_eqt={s.pl_eqt ?? computedEquilibriumTemp(planet.st_teff, planet.st_rad, s.pl_orbsmax)}
-                eqtIsComputed={s.pl_eqt == null}
+                pl_eqt={s.pl_eqt ?? (s.pl_eqt_reclassified ? null : computedEquilibriumTemp(planet.st_teff, planet.st_rad, s.pl_orbsmax))}
+                eqtIsComputed={s.pl_eqt == null && !s.pl_eqt_reclassified}
                 pl_dens={s.pl_dens}
                 pl_rade={s.pl_rade}
                 pl_bmasse={s.pl_bmasse}
@@ -6029,10 +6038,10 @@ function PlanetBody({
   pl_bmasse?: number | null;
   /** pl_eqt was computed from the star and orbit (not catalogued). */
   eqtIsComputed?: boolean;
-  /** Curated effective temperature (K), used as a color-stop fallback
-      when pl_eqt is null. Applies to self-luminous directly-imaged
-      planets — see focalEffectiveTeff() in this file. */
-  effectiveTempK?: number | null;
+  /** Effective temperature (K), one value or a published range, used as a
+      color-stop fallback when pl_eqt is null. Applies to self-luminous
+      directly-imaged planets; see focalEffectiveTeff() in lib/bestDerived. */
+  effectiveTempK?: EffectiveTemp | null;
   /** Stylized IR pseudocolor mode. When true, the body shader switches
       to thermal-emission output: cool things dim, hot things blaze.
       Color + brightness are derived from pl_eqt ?? effectiveTempK via
@@ -6108,13 +6117,23 @@ function PlanetBody({
   // close-in equilibrium-heated case, effectiveTempK for self-luminous
   // directly-imaged bodies). Falls back to the visible-mode color/glow
   // when irMode is off.
-  const irTemp = pl_eqt ?? effectiveTempK ?? null;
-  const ir = useMemo(() => irPseudocolor(irTemp), [irTemp]);
-  const bodyFillColor = irMode ? ir.color : visual.fillColor;
+  // A published range is drawn from both ends: bands alternate between the
+  // two colors (visible mode and IR alike), and IR brightness is the mean of
+  // the two ends' brightness.
+  const irLoTemp = pl_eqt ?? effectiveTempK?.lo ?? null;
+  const irHiTemp = pl_eqt ?? effectiveTempK?.hi ?? null;
+  const irLo = useMemo(() => irPseudocolor(irLoTemp), [irLoTemp]);
+  const irHi = useMemo(() => irPseudocolor(irHiTemp), [irHiTemp]);
+  const ir = { color: irLo.color, brightness: (irLo.brightness + irHi.brightness) / 2 };
+  const bodyFillColor = irMode ? irLo.color : visual.fillColor;
+  const rangeColor = irMode
+    ? (irHi.color !== irLo.color ? irHi.color : null)
+    : (visual.rangeColor ?? null);
   const bodyMaterial = useMemo(
     () => buildPlanetBodyMaterial({
       bodyType: visual.bodyType,
       fillColor: bodyFillColor,
+      rangeColor,
       glow: visual.glow,
       isCold: isIcyOrCold,
       phaseCurve: phaseCurve ?? null,
@@ -6124,7 +6143,7 @@ function PlanetBody({
       irMode,
       irBrightness: ir.brightness,
     }),
-    [visual.bodyType, bodyFillColor, visual.glow, isIcyOrCold, phaseCurve, albedo, reflectionTint, showSpinTexture, irMode, ir.brightness],
+    [visual.bodyType, bodyFillColor, rangeColor, visual.glow, isIcyOrCold, phaseCurve, albedo, reflectionTint, showSpinTexture, irMode, ir.brightness],
   );
 
   return (
@@ -6725,12 +6744,16 @@ function EscapingAtmosphereTail({
 const planetMaterialCache = new Map<string, THREE.ShaderMaterial>();
 
 function buildPlanetBodyMaterial({
-  bodyType, fillColor, glow, isCold, phaseCurve, albedo, reflectionTint,
+  bodyType, fillColor, rangeColor = null, glow, isCold, phaseCurve, albedo, reflectionTint,
   showSpinTexture = false,
   irMode = false,
   irBrightness = 0,
 }: {
   bodyType: string; fillColor: string; glow: boolean; isCold: boolean;
+  /** Color at the top of a published temperature range (fillColor is the
+      bottom). Latitude bands alternate between the two, so the range shows
+      on the planet and no single temperature inside it is implied. */
+  rangeColor?: string | null;
   phaseCurve?: PhaseCurve | null;
   albedo?: number | null;
   reflectionTint?: string | null;
@@ -6770,7 +6793,8 @@ function buildPlanetBodyMaterial({
   // cache fragmenting on float noise. IR mode without a temperature would
   // bake brightness=0 which is fine; the cache key marks the mode change.
   const irKey = irMode ? `|ir:${irBrightness.toFixed(2)}` : '';
-  const key = `${bodyType}|${fillColor}|${glow}|${isCold}${phaseKey}${albedoKey}${tintKey}${spinKey}${irKey}`;
+  const rangeKey = rangeColor ? `|r:${rangeColor}` : '';
+  const key = `${bodyType}|${fillColor}${rangeKey}|${glow}|${isCold}${phaseKey}${albedoKey}${tintKey}${spinKey}${irKey}`;
   const cached = planetMaterialCache.get(key);
   if (cached) return cached;
 
@@ -6798,6 +6822,8 @@ function buildPlanetBodyMaterial({
     defines: { USE_LOGDEPTHBUF: '' },
     uniforms: {
       uColor:           { value: new THREE.Color(fillColor) },
+      uColorRange:      { value: new THREE.Color(rangeColor ?? fillColor) },
+      uShowRange:       { value: rangeColor ? 1.0 : 0.0 },
       uEmissive:        { value: glow ? 0.15 : 0.0 },
       uShowBands:       { value: isGasGiant ? 1.0 : 0.0 },
       uShowIceCaps:     { value: showIceCaps ? 1.0 : 0.0 },
@@ -6837,6 +6863,8 @@ function buildPlanetBodyMaterial({
       #include <common>
       #include <logdepthbuf_pars_fragment>
       uniform vec3  uColor;
+      uniform vec3  uColorRange;
+      uniform float uShowRange;
       uniform float uEmissive;
       uniform float uShowBands;
       uniform float uShowIceCaps;
@@ -6884,6 +6912,15 @@ function buildPlanetBodyMaterial({
         vec3 lightDir = normalize(-vWorldPos);
         float dotNL = dot(vNormal, lightDir);
 
+        // Published temperature range: latitude bands alternate between
+        // the colors of the range's two ends (same band frequency as the
+        // gas-giant brightness bands below).
+        vec3 bodyColor = uColor;
+        if (uShowRange > 0.5) {
+          float rb = smoothstep(0.35, 0.65, sin(vNormal.y * 12.0) * 0.5 + 0.5);
+          bodyColor = mix(uColor, uColorRange, rb);
+        }
+
         vec3 col;
         if (uIRMode > 0.5) {
           // Stylized IR pseudocolor mode. uColor was set by the caller
@@ -6900,7 +6937,7 @@ function buildPlanetBodyMaterial({
           float facing = max(0.15, abs(dot(vNormal, lightDir)));
           float limb = mix(0.8, 1.0, facing);
           float base = 0.06 + uIRBrightness * 0.94;
-          col = uColor * base * limb;
+          col = bodyColor * base * limb;
         } else if (uHasPhaseCurve > 0.5) {
           // Thermal phase-curve mode (hot Jupiters with measured day/night
           // temps). The colors already encode brightness via blackbody
@@ -6935,9 +6972,9 @@ function buildPlanetBodyMaterial({
           // through on a hot-Jupiter base color.
           float diffuse = max(0.0, dotNL) * uAlbedoFactor;
           float ambient = 0.08 * uAlbedoFactor;
-          vec3 reflectColor = mix(uColor, uReflectionTint, uTintStrength);
+          vec3 reflectColor = mix(bodyColor, uReflectionTint, uTintStrength);
           col = reflectColor * (diffuse + ambient);
-          col += uColor * uEmissive;
+          col += bodyColor * uEmissive;
         }
 
         // Latitude — for a unit sphere with normal pointing outward, the

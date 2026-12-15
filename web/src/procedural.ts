@@ -92,10 +92,13 @@ const SELF_LUMINOUS_STOPS: ColorStop[] = [
   { temp: 2400, color: '#e07a3a' }, // late M: orange
 ];
 
-function selfLuminousDescription(teff: number): string {
-  const k = Math.round(teff);
-  if (teff >= 1000) return `Glows with its own heat (measured ${k} K): dusty L-type clouds, deep red.`;
-  return `Glows with its own heat (measured ${k} K): methane-bearing T-type, predicted magenta.`;
+function selfLuminousDescription(lo: number, hi: number = lo): string {
+  const measured = Math.round(lo) === Math.round(hi)
+    ? `measured ${Math.round(lo)} K`
+    : `measured ${Math.round(lo)} to ${Math.round(hi)} K`;
+  if (lo >= 1000) return `Glows with its own heat (${measured}): dusty L-type clouds, deep red.`;
+  if (hi < 1000) return `Glows with its own heat (${measured}): methane-bearing T-type, predicted magenta.`;
+  return `Glows with its own heat (${measured}): between methane-bearing T-type (magenta) and dusty L-type (deep red); bands show both ends.`;
 }
 
 const ROCKY_STOPS: ColorStop[] = [
@@ -217,25 +220,61 @@ function icyDescription(pl_eqt: number): string {
 export type PlanetVisual = {
   bodyType: BodyType;
   fillColor: string;
+  /** Set when the effective temperature is a published range: the color at
+      the top of the range (fillColor is the bottom). Renderers draw the
+      planet's bands between the two, so the range is visible and no single
+      temperature inside it is implied. */
+  rangeColor?: string;
   glow: boolean;
   description: string;
 };
+
+/** A temperature as published: one value (lo = hi) or a range. */
+export type EffectiveTemp = { lo: number; hi: number };
 
 export function planetVisual(
   pl_eqt: number | null,
   pl_dens: number | null,
   pl_rade: number | null,
-  /** Fallback temperature in K used when pl_eqt is null. Intended for
-      self-luminous, directly-imaged objects (AB Pic b, β Pic b, HR 8799 a-e,
-      51 Eri b, etc.) where the equilibrium-temperature formula doesn't
-      apply but a curated atmospheric-model effective temperature is
-      available in planet_derived_measurements. Without this fallback the
+  /** Effective temperature in K, used when pl_eqt is null or lower. Intended
+      for self-luminous, directly-imaged objects (AB Pic b, β Pic b, HR 8799
+      a-e, 51 Eri b, etc.) where the equilibrium-temperature formula doesn't
+      apply. A published range is passed as its two ends. Without it the
       whole directly-imaged class renders as a default grey. */
-  effectiveTempK: number | null = null,
+  effectiveTemp: EffectiveTemp | number | null = null,
   pl_bmasse: number | null = null,
   /** True when pl_eqt was computed here (computedEquilibriumTemp), not
       catalogued; the description says so. */
   eqtIsComputed = false,
+): PlanetVisual {
+  const t = typeof effectiveTemp === 'number' ? { lo: effectiveTemp, hi: effectiveTemp } : effectiveTemp;
+  if (t == null || t.lo === t.hi) {
+    return planetVisualAt(pl_eqt, pl_dens, pl_rade, t?.lo ?? null, pl_bmasse, eqtIsComputed);
+  }
+  // A range: color each end with the same rules. The glow is drawn only when
+  // the whole range is hot enough for it.
+  const low = planetVisualAt(pl_eqt, pl_dens, pl_rade, t.lo, pl_bmasse, eqtIsComputed);
+  const high = planetVisualAt(pl_eqt, pl_dens, pl_rade, t.hi, pl_bmasse, eqtIsComputed);
+  const selfLuminous = low.description.startsWith('Glows with its own heat');
+  const range = `${Math.round(t.lo)} to ${Math.round(t.hi)} K`;
+  return {
+    ...low,
+    rangeColor: high.fillColor !== low.fillColor ? high.fillColor : undefined,
+    description: selfLuminous
+      ? selfLuminousDescription(t.lo, t.hi)
+      : low.description === high.description
+        ? `${low.description} (Published range ${range}.)`
+        : `Published range ${range}. Low end: ${low.description} High end: ${high.description}`,
+  };
+}
+
+function planetVisualAt(
+  pl_eqt: number | null,
+  pl_dens: number | null,
+  pl_rade: number | null,
+  effectiveTempK: number | null,
+  pl_bmasse: number | null,
+  eqtIsComputed: boolean,
 ): PlanetVisual {
   const bodyType = classifyBody(pl_dens, pl_rade, pl_bmasse);
   // A curated effective temperature means a self-luminous planet: above

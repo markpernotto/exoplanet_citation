@@ -67,6 +67,10 @@ export type PlanetSummary = {
   pl_rade: number | null;
   pl_bmasse: number | null;
   pl_eqt: number | null;
+  /** True when the archive's pl_eqt is this planet's own effective temperature
+   *  (self-luminous); pl_eqt is then null and the value is an
+   *  effective_temperature derived measurement. */
+  pl_eqt_reclassified?: boolean;
   sy_dist: number | null;
   disc_paper_citations: number | null;
   has_measured_geometry: boolean | null;
@@ -124,7 +128,30 @@ export type DerivedMeasurementRow = {
   bibcode: string | null;
   curator_note: string | null;
   provenance: string; // 'curated' | 'nasa_exoplanet_archive'
+  /** A published range instead of a single value (value is then null). */
+  value_min: number | null;
+  value_max: number | null;
+  /** Review layer (migration 132). */
+  status: DerivedStatus;
+  /** The one row per planet + quantity to display. Withheld archive values
+   *  arrive with shown = false and their reason (review_note). */
+  shown: boolean;
+  archive_field: string | null;
+  verdict: string | null;
+  /** The original source when the cited paper only quotes the value. */
+  primary_bibcode: string | null;
+  review_evidence: string | null;
+  review_note: string | null;
+  reviewed_on: string | null;
 };
+
+export type DerivedStatus =
+  | 'curated'
+  | 'archive_unreviewed'
+  | 'archive_checked'
+  | 'archive_quoted'
+  | 'archive_unresolved'
+  | 'archive_withheld';
 
 export type PlanetDetail = {
   pl_name: string;
@@ -146,6 +173,10 @@ export type PlanetDetail = {
   pl_bmasse: number | null;
   pl_dens: number | null;
   pl_eqt: number | null;
+  /** True when the archive's pl_eqt is this planet's own effective temperature
+   *  (self-luminous); pl_eqt is then null and the value is an
+   *  effective_temperature derived measurement. */
+  pl_eqt_reclassified?: boolean;
   pl_insol: number | null;
   st_teff: number | null;
   st_rad: number | null;
@@ -398,6 +429,10 @@ export type StatsResponse = {
   total_change_events: number;
   earliest_snapshot: string | null;
   latest_snapshot: string | null;
+  /** Archive values served as measurements, and how many have been checked
+   *  against their cited paper (migration 132). */
+  archive_values_total: number;
+  archive_values_reviewed: number;
   discoveries_by_year: Record<string, number>;
   discoveries_by_method: Record<string, number>;
 };

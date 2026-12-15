@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { BinaryCompanion, PlanetDetail, PlanetSummary } from '../api';
-import { computedEquilibriumTemp, estimateStarRadiusRsun, estimateStarTeff, measuredBodyColor, planetVisual, shadeHex, shiftTowardRed, spectralTypeToColor, starDisplayColor, teffToRgbHex, tintStarHex } from '../procedural';
+import { type EffectiveTemp, computedEquilibriumTemp, estimateStarRadiusRsun, estimateStarTeff, measuredBodyColor, planetVisual, shadeHex, shiftTowardRed, spectralTypeToColor, starDisplayColor, teffToRgbHex, tintStarHex } from '../procedural';
 import { useSvgZoomPan, type ViewBox } from '../lib/useSvgZoomPan';
 import UfoFlyby from './UfoFlyby';
 
@@ -12,9 +12,9 @@ type Props = {
   // convert each companion's separation_arcsec into AU so we can decide
   // whether to draw it inside or outside the planet's orbit ellipse.
   distancePc?: number | null;
-  /** Curated effective temperature (K) for self-luminous planets; same value
-      the 3D scene uses for the planet's color. */
-  effectiveTempK?: number | null;
+  /** Effective temperature (K) for self-luminous planets, one value or a
+      published range; same value the 3D scene uses for the planet's color. */
+  effectiveTempK?: EffectiveTemp | null;
   /** Curated albedo (and blue-reflection tint), same as the 3D body uses. */
   albedo?: { value: number; reflectionTint: string | null } | null;
   /** Atmosphere color from detected molecules, same as the 3D haze layer. */
@@ -119,7 +119,10 @@ export default function PlanetCard({ planet, siblings, companions, distancePc, e
   const [realSize, setRealSize] = useState(false);
   const t = useAnimationTime(!paused);
   // Catalog pl_eqt, or computed from the star and orbit when it's missing.
-  const eqtComputed = planet.pl_eqt == null
+  // Not for a self-luminous planet whose archive pl_eqt was reclassified
+  // (finding F2): starlight is not what sets its temperature, so a computed
+  // value would be wrong, and with no effective temperature it stays unknown.
+  const eqtComputed = planet.pl_eqt == null && !planet.pl_eqt_reclassified
     ? computedEquilibriumTemp(planet.st_teff, planet.st_rad, planet.pl_orbsmax)
     : null;
   const baseVisual = planetVisual(
@@ -328,6 +331,14 @@ export default function PlanetCard({ planet, siblings, companions, distancePc, e
             </linearGradient>
           )}
 
+          {visual.rangeColor && (
+            <linearGradient id={`range-${id}`} x1="0" y1="0" x2="0" y2="1">
+              {[0, 14, 22, 30, 44, 52, 58, 74, 82, 90, 100].map((o, i) => (
+                <stop key={o} offset={`${o}%`} stopColor={visual.rangeColor} stopOpacity={i % 3 === 1 ? 0.75 : 0} />
+              ))}
+            </linearGradient>
+          )}
+
           {visual.glow && (
             <radialGradient id={`glow-${id}`} cx="50%" cy="50%">
               <stop offset="0%" stopColor={visual.fillColor} stopOpacity="0.55" />
@@ -488,6 +499,18 @@ export default function PlanetCard({ planet, siblings, companions, distancePc, e
             width={displayPlanetRadius * 2}
             height={displayPlanetRadius * 2}
             fill={`url(#bands-${id})`}
+            clipPath={`url(#planet-clip-${id})`}
+          />
+        )}
+        {visual.rangeColor && (
+          // Published temperature range: alternate bands take the color of
+          // the range's top end (the body is the bottom end).
+          <rect
+            x={planetX - displayPlanetRadius}
+            y={planetY - displayPlanetRadius}
+            width={displayPlanetRadius * 2}
+            height={displayPlanetRadius * 2}
+            fill={`url(#range-${id})`}
             clipPath={`url(#planet-clip-${id})`}
           />
         )}

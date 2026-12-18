@@ -5,8 +5,86 @@
     <link>https://github.com/markpernotto/exoplanet_citation</link>
     <description>Newly confirmed and revised exoplanet records from the NASA Exoplanet Archive, diffed nightly. Surfaces NEW / REMOVED / Tier-A parameter changes only.</description>
     <language>en-us</language>
-    <lastBuildDate>Thu, 17 Dec 2026 06:05:32 +0000</lastBuildDate>
+    <lastBuildDate>Fri, 18 Dec 2026 06:06:32 +0000</lastBuildDate>
     <ttl>1440</ttl>
+    <item>
+      <title>New exoplanet confirmed: HD 120056 b</title>
+      <guid isPermaLink="false">change-3881</guid>
+      <pubDate>Fri, 18 Dec 2026 06:02:50 +0000</pubDate>
+      <description>New planet: HD 120056 b. Discovery reference: Gaia Collaboration et al. 2026 (https://scixplorer.org/abs/2026arXiv261215775G/abstract)</description>
+    </item>
+    <item>
+      <title>New exoplanet confirmed: HD 131724 b</title>
+      <guid isPermaLink="false">change-3882</guid>
+      <pubDate>Fri, 18 Dec 2026 06:02:50 +0000</pubDate>
+      <description>New planet: HD 131724 b. Discovery reference: Gaia Collaboration et al. 2026 (https://scixplorer.org/abs/2026arXiv261215775G/abstract)</description>
+    </item>
+    <item>
+      <title>New exoplanet confirmed: HD 200297 b</title>
+      <guid isPermaLink="false">change-3883</guid>
+      <pubDate>Fri, 18 Dec 2026 06:02:50 +0000</pubDate>
+      <description>New planet: HD 200297 b. Discovery reference: Gaia Collaboration et al. 2026 (https://scixplorer.org/abs/2026arXiv261215775G/abstract)</description>
+    </item>
+    <item>
+      <title>New exoplanet confirmed: HD 26736 b</title>
+      <guid isPermaLink="false">change-3885</guid>
+      <pubDate>Fri, 18 Dec 2026 06:02:50 +0000</pubDate>
+      <description>New planet: HD 26736 b. Discovery reference: Gaia Collaboration et al. 2026 (https://scixplorer.org/abs/2026arXiv261215775G/abstract)</description>
+    </item>
+    <item>
+      <title>New exoplanet confirmed: HD 85801 b</title>
+      <guid isPermaLink="false">change-3886</guid>
+      <pubDate>Fri, 18 Dec 2026 06:02:50 +0000</pubDate>
+      <description>New planet: HD 85801 b. Discovery reference: Gaia Collaboration et al. 2026 (https://scixplorer.org/abs/2026arXiv261215775G/abstract)</description>
+    </item>
+    <item>
+      <title>New exoplanet confirmed: HD 89703 b</title>
+      <guid isPermaLink="false">change-3887</guid>
+      <pubDate>Fri, 18 Dec 2026 06:02:50 +0000</pubDate>
+      <description>New planet: HD 89703 b. Discovery reference: Gaia Collaboration et al. 2026 (https://scixplorer.org/abs/2026arXiv261215775G/abstract)</description>
+    </item>
+    <item>
+      <title>Parameter update — Kepler-43 b: pl_bmasse</title>
+      <guid isPermaLink="false">change-3893</guid>
+      <pubDate>Fri, 18 Dec 2026 06:02:50 +0000</pubDate>
+      <description>Kepler-43 b pl_bmasse: 1026.5909 → 2002.3189641. Source: Esteves et al. 2015 (https://ui.adsabs.harvard.edu/abs/2015ApJ...804..150E/abstract)</description>
+    </item>
+    <item>
+      <title>Parameter update — Kepler-5 b: pl_bmasse</title>
+      <guid isPermaLink="false">change-3894</guid>
+      <pubDate>Fri, 18 Dec 2026 06:02:50 +0000</pubDate>
+      <description>Kepler-5 b pl_bmasse: 670.93913 → 292.40213444. Source: Esteves et al. 2015 (https://ui.adsabs.harvard.edu/abs/2015ApJ...804..150E/abstract)</description>
+    </item>
+    <item>
+      <title>New exoplanet confirmed: TOI-1699 A b</title>
+      <guid isPermaLink="false">change-3896</guid>
+      <pubDate>Fri, 18 Dec 2026 06:02:50 +0000</pubDate>
+      <description>New planet: TOI-1699 A b. Discovery reference: Psaridi et al. 2026 (https://scixplorer.org/abs/2026arXiv261118481P/abstract)</description>
+    </item>
+    <item>
+      <title>New exoplanet confirmed: TOI-1699 A c</title>
+      <guid isPermaLink="false">change-3897</guid>
+      <pubDate>Fri, 18 Dec 2026 06:02:50 +0000</pubDate>
+      <description>New planet: TOI-1699 A c. Discovery reference: Psaridi et al. 2026 (https://scixplorer.org/abs/2026arXiv261118481P/abstract)</description>
+    </item>
+    <item>
+      <title>New exoplanet confirmed: TOI-2079 b</title>
+      <guid isPermaLink="false">change-3898</guid>
+      <pubDate>Fri, 18 Dec 2026 06:02:50 +0000</pubDate>
+      <description>New planet: TOI-2079 b. Discovery reference: Peláez-Torres et al. 2026 (https://scixplorer.org/abs/2026arXiv261127522P/abstract)</description>
+    </item>
+    <item>
+      <title>New exoplanet confirmed: TOI-2079 c</title>
+      <guid isPermaLink="false">change-3899</guid>
+      <pubDate>Fri, 18 Dec 2026 06:02:50 +0000</pubDate>
+      <description>New planet: TOI-2079 c. Discovery reference: Peláez-Torres et al. 2026 (https://scixplorer.org/abs/2026arXiv261127522P/abstract)</description>
+    </item>
+    <item>
+      <title>New exoplanet confirmed: sig1 CrB b</title>
+      <guid isPermaLink="false">change-3903</guid>
+      <pubDate>Fri, 18 Dec 2026 06:02:50 +0000</pubDate>
+      <description>New planet: sig1 CrB b. Discovery reference: Gaia Collaboration et al. 2026 (https://scixplorer.org/abs/2026arXiv261215775G/abstract)</description>
+    </item>
     <item>
       <title>New exoplanet confirmed: Gaia-14 AB b</title>
       <guid isPermaLink="false">change-3864</guid>

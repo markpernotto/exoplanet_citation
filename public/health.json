@@ -1,10 +1,10 @@
 {
   "status": "ok",
-  "checked_at": "2026-12-27T12:15:41.671924+00:00",
+  "checked_at": "2026-12-28T14:59:13.237059+00:00",
   "freshness": {
-    "snapshot_date": "2026-12-27",
-    "source_retrieved_at": "2026-12-27T12:11:49.237929+00:00",
-    "freshness_hours": 0.06,
+    "snapshot_date": "2026-12-28",
+    "source_retrieved_at": "2026-12-28T14:55:03.329411+00:00",
+    "freshness_hours": 0.07,
     "slo_freshness_hours": 26,
     "status": "ok",
     "clock": "A (time since last extract)",

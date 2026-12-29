@@ -1,9 +1,9 @@
 {
   "feed_version": "1.0",
-  "generated_at": "2026-12-28T14:59:13.236136+00:00",
+  "generated_at": "2026-12-29T01:41:11.795829+00:00",
   "freshness": {
-    "snapshot_date": "2026-12-28",
-    "source_retrieved_at": "2026-12-28T14:55:03.329411+00:00",
+    "snapshot_date": "2026-12-29",
+    "source_retrieved_at": "2026-12-29T01:37:02.667361+00:00",
     "freshness_hours": 0.07,
     "slo_freshness_hours": 26,
     "status": "ok",

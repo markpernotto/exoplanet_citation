@@ -1,10 +1,10 @@
 {
   "feed_version": "1.0",
-  "generated_at": "2026-12-29T01:41:11.795829+00:00",
+  "generated_at": "2026-12-30T13:19:44.620316+00:00",
   "freshness": {
-    "snapshot_date": "2026-12-29",
-    "source_retrieved_at": "2026-12-29T01:37:02.667361+00:00",
-    "freshness_hours": 0.07,
+    "snapshot_date": "2026-12-30",
+    "source_retrieved_at": "2026-12-30T13:15:07.423425+00:00",
+    "freshness_hours": 0.08,
     "slo_freshness_hours": 26,
     "status": "ok",
     "clock": "A (time since last extract)",

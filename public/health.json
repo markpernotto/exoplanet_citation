@@ -1,9 +1,9 @@
 {
   "status": "ok",
-  "checked_at": "2026-12-31T13:37:04.578910+00:00",
+  "checked_at": "2027-01-01T14:04:18.268506+00:00",
   "freshness": {
-    "snapshot_date": "2026-12-31",
-    "source_retrieved_at": "2026-12-31T13:32:46.027255+00:00",
+    "snapshot_date": "2027-01-01",
+    "source_retrieved_at": "2027-01-01T14:00:22.752305+00:00",
     "freshness_hours": 0.07,
     "slo_freshness_hours": 26,
     "status": "ok",
